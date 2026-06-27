@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Living - Product Details</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .bg-pl-yellow { background-color: #ffcc29; }
+        .bg-pl-yellow:hover { background-color: #f0c025; }
+        .text-pl-yellow { color: #ffcc29; }
+        .nav-link { color: #9ca3af; font-size: 0.875rem; font-weight: 500; transition: all 0.2s; }
+        .nav-link:hover, .nav-active { color: #111827; }
+        .nav-active { border-bottom: 2px solid #111827; padding-bottom: 2px; }
+        
+        /* Hide number input arrows */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+    </style>
+</head>
+<body class="bg-white text-gray-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-gray-100 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-10">
+                <div class="text-xl font-bold text-yellow-500 tracking-tighter">Premium Living.</div>
+                <nav class="hidden md:flex gap-6">
+                    <a href="customer_product_list.html" class="nav-active">Products</a>
+                    <a href="about_us.html" class="nav-link">About Us</a>
+                    <a href="customer_order_list.html" class="nav-link">Cart & Orders</a>
+                    <a href="customer_profile.html" class="nav-link">Profile</a>
+                </nav>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="text-xs font-bold text-gray-400 uppercase">CUST-8801</span>
+                <button onclick="location.href='customer_order_list.html'" class="text-gray-400 hover:text-black transition-colors" title="Shopping Cart">
+                    <i class="fa-solid fa-shopping-cart text-lg"></i>
+                </button>
+                <button onclick="handleLogout()" class="text-gray-400 hover:text-black transition-colors" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></button>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 w-full">
+        <!-- Breadcrumb -->
+        <nav class="text-[11px] text-gray-400 mb-8 flex gap-2 uppercase tracking-wider">
+            <a href="customer_product_list.html" class="hover:text-black transition-colors">Products</a>
+            <span>/</span>
+            <span class="text-black font-bold" id="breadcrumbName">Product Details</span>
+        </nav>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-20">
+            <!-- LEFT COLUMN: Product Images -->
+            <div class="space-y-4">
+                <!-- Main Image -->
+                <div class="w-full aspect-[4/3] bg-gray-50 rounded-2xl overflow-hidden flex items-center justify-center border border-gray-100 relative group cursor-pointer">
+                    <img id="mainProductImg" src="" alt="Product Image" class="w-full h-full object-cover">
+                    <!-- Zoom icon overlay -->
+                    <div class="absolute top-4 right-4 w-10 h-10 bg-white/80 backdrop-blur rounded-full flex items-center justify-center text-gray-600 shadow-sm opacity-0 group-hover:opacity-100 transition-opacity">
+                        <i class="fa-solid fa-magnifying-glass"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: Product Details & Action -->
+            <div class="flex flex-col pt-2">
+                <h1 id="productTitle" class="text-3xl md:text-4xl font-bold text-gray-900 mb-4 leading-tight">Product Name</h1>
+                
+                <div class="flex items-center gap-3 mb-8">
+                    <span id="originalPrice" class="text-lg text-gray-400 line-through">HKD 0.00</span>
+                    <span id="currentPrice" class="text-2xl font-bold text-red-600">HKD 0.00</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-gray-400 text-sm ml-2 cursor-pointer hover:text-gray-600"></i>
+                </div>
+
+                <div class="mb-8">
+                    <label class="block text-sm font-medium text-gray-700 mb-3">Quantity</label>
+                    <div class="flex items-center border border-gray-300 rounded-lg w-48 h-12 overflow-hidden bg-white">
+                        <!-- 减少按钮 -->
+                        <button type="button" id="btnMinus" class="w-12 h-full text-gray-500 hover:bg-gray-100 transition-colors flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-minus"></i>
+                        </button>
+                        <!-- 数量输入框 -->
+                        <input type="number" id="orderQuantity" value="1" min="1" class="flex-1 h-full text-center text-sm font-medium border-none p-0 focus:ring-0">
+                        <!-- 增加按钮（增强版） -->
+                        <button type="button" id="btnPlus" class="w-12 h-full text-gray-500 hover:bg-gray-100 transition-colors flex items-center justify-center text-lg">
+                            <i class="fa-solid fa-plus"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Updated Add to Shopping Cart Button -->
+                <button onclick="addToCart()" class="w-full bg-pl-yellow text-gray-900 font-bold py-4 rounded-xl shadow-md hover:shadow-lg hover:bg-yellow-400 transition-all flex items-center justify-center gap-2 mb-10">
+                    <i class="fa-solid fa-cart-plus"></i> Add to Shopping Cart
+                </button>
+
+                <!-- Detailed Description Section -->
+                <div class="border-t border-gray-100 pt-8 mt-auto">
+                    <h3 class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-4 flex justify-between items-center cursor-pointer group">
+                        Description
+                        <i class="fa-solid fa-minus text-gray-400 group-hover:text-gray-900"></i>
+                    </h3>
+                    <div class="prose prose-sm text-gray-500 space-y-4" id="productDescription">
+                        <!-- Content populated via Javascript based on Furniture Item -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Success Feedback Overlay -->
+    <div id="successOverlay" class="hidden fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-3xl p-10 max-w-sm w-full text-center shadow-2xl transform scale-95 transition-all">
+            <div class="w-20 h-20 bg-green-50 text-green-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fa-solid fa-check text-4xl"></i>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-900 mb-2">Added to Cart!</h3>
+            <p class="text-sm text-gray-500 mb-8">The item has been added to your shopping cart.</p>
+            <div class="space-y-3">
+                <button onclick="window.location.href='customer_order_list.html'" class="w-full bg-gray-900 text-white font-bold py-3.5 rounded-xl hover:bg-black transition-all shadow-md">
+                    View Cart & Orders
+                </button>
+                <button onclick="window.location.href='customer_product_list.html'" class="w-full bg-white border border-gray-200 text-gray-700 font-bold py-3.5 rounded-xl hover:bg-gray-50 transition-all">
+                    Continue Shopping
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="py-8 text-center border-t border-gray-100 text-xs text-gray-400">
+        &copy; 2026 Premium Living Furniture | ITP4523M Project
+    </footer>
+
+    <script src="main.js"></script>
+    <script>
+        let currentProduct = null;
+        let currentPid = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const urlParams = new URLSearchParams(window.location.search);
+            currentPid = urlParams.get('id') || 'FURN-001';
+
+            // Product Catalog
+            const productCatalog = {
+                'FURN-001': { 
+                    name: 'Solid Oak Dining Chair', price: 1200, originalPrice: 1599, img: 'images/chair.png', 
+                    desc: 'Crafted from 100% solid oak. Ergonomic curved backrest for maximum comfort.',
+                    dimensions: '45cm (W) x 50cm (D) x 85cm (H)'
+                },
+                'FURN-002': { 
+                    name: 'Classic Oak Dining Table', price: 3200, originalPrice: 3899, img: 'images/table.png', 
+                    desc: 'Extendable dining table featuring a premium microcrystalline stone top and solid wood legs.',
+                    dimensions: 'Standard: 110cm (L) x 75cm (W) x 76cm (H)<br>Extended: 150cm (L)'
+                },
+                'FURN-003': { 
+                    name: 'Premium Grey Sofa', price: 4250, originalPrice: 4999, img: 'images/sofa.png', 
+                    desc: 'Three-seater sofa upholstered in spill-resistant premium fabric. High-density foam cushions.',
+                    dimensions: '210cm (W) x 90cm (D) x 85cm (H)'
+                },
+                'FURN-004': { 
+                    name: 'Solid Oak Wardrobe', price: 5500, originalPrice: 6200, img: 'images/wardrobe.png', 
+                    desc: 'Spacious 2-door wardrobe with built-in drawers and adjustable shelving.',
+                    dimensions: '120cm (W) x 60cm (D) x 200cm (H)'
+                },
+                'FURN-005': { 
+                    name: 'Industrial Storage Rack', price: 2850, originalPrice: 3100, img: 'images/storage_rack.png', 
+                    desc: 'Heavy-duty metal frame combined with solid oak shelves. Perfect for display and storage.',
+                    dimensions: '100cm (W) x 40cm (D) x 180cm (H)'
+                },
+                'FURN-006': { 
+                    name: 'Classic Oak Bed Frame', price: 4980, originalPrice: 5800, img: 'images/bed_frame.png', 
+                    desc: 'Queen-size bed frame with wooden slats for optimal mattress support and breathability.',
+                    dimensions: '160cm (W) x 210cm (L) x 100cm (H)'
+                }
+            };
+
+            currentProduct = productCatalog[currentPid] || productCatalog['FURN-001'];
+
+            // Populate DOM Elements
+            document.getElementById('breadcrumbName').textContent = currentProduct.name;
+            document.getElementById('productTitle').textContent = currentProduct.name;
+            document.getElementById('mainProductImg').src = currentProduct.img;
+            document.getElementById('currentPrice').textContent = `HKD ${currentProduct.price.toLocaleString()}`;
+            document.getElementById('originalPrice').textContent = `HKD ${currentProduct.originalPrice.toLocaleString()}`;
+            
+            // Populate Dynamic Description
+            const descHtml = `
+                <p><strong>Description:</strong> ${currentProduct.desc}</p>
+                <p><strong>Dimensions:</strong> <br>${currentProduct.dimensions}</p>
+                <p><strong>Delivery & Installation:</strong><br>
+                - <b>Free Delivery:</b> 4 - 7 Working Days (Free)<br>
+                - <b>Standard Delivery:</b> 2 - 3 Working Days (+$30)<br>
+                - <b>Express Delivery:</b> Next Working Day (+$150)<br>
+                <em class="text-xs mt-2 inline-block">* Basic installation services are included for all delivery options.</em></p>
+            `;
+            document.getElementById('productDescription').innerHTML = descHtml;
+
+            // Setup Quantity Event Listeners
+            document.getElementById('btnMinus').addEventListener('click', () => adjustQty(-1));
+            document.getElementById('btnPlus').addEventListener('click', () => adjustQty(1));
+        });
+
+        // Handle Quantity adjustments
+        function adjustQty(change) {
+            const qtyInput = document.getElementById('orderQuantity');
+            let currentQty = parseInt(qtyInput.value) || 1;
+            
+            currentQty += change;
+            
+            if (currentQty < 1) {
+                currentQty = 1;
+            }
+            qtyInput.value = currentQty;
+        }
+
+        // Add to Shopping Cart Logic
+        window.addToCart = function() {
+            console.log('addToCart called');
+            console.log('isLoggedIn():', isLoggedIn());
+            console.log('requireLogin() result:', requireLogin());
+            // Check if user is logged in
+            if (!requireLogin()) {
+                console.log('User not logged in, redirecting to login');
+                return; // requireLogin will redirect to login page
+            }
+
+            console.log('User is logged in, proceeding with add to cart');
+            const qtyInput = document.getElementById('orderQuantity');
+            console.log('qtyInput found:', !!qtyInput);
+            console.log('qtyInput value:', qtyInput ? qtyInput.value : 'N/A');
+            let existingCart = JSON.parse(localStorage.getItem('pl_cart') || '[]');
+            const qty = parseInt(qtyInput.value) || 1;
+
+            console.log('Current cart:', existingCart);
+            console.log('Adding item:', currentPid, 'quantity:', qty);
+            console.log('currentProduct:', currentProduct);
+            
+            // Check if item already exists in cart
+            let existingItem = existingCart.find(item => item.furnitureId === currentPid);
+            
+            if (existingItem) {
+                existingItem.quantity += qty;
+                existingItem.totalAmount = existingItem.quantity * currentProduct.price;
+                console.log('Updated existing item:', existingItem);
+            } else {
+                const newItem = {
+                    furnitureId: currentPid,
+                    furnitureName: currentProduct.name,
+                    img: currentProduct.img,
+                    price: currentProduct.price,
+                    quantity: qty,
+                    totalAmount: currentProduct.price * qty
+                };
+                existingCart.push(newItem);
+                console.log('Added new item:', newItem);
+            }
+
+            localStorage.setItem('pl_cart', JSON.stringify(existingCart));
+            console.log('Cart saved to localStorage:', existingCart);
+            
+            // Show Success Modal
+            const overlay = document.getElementById('successOverlay');
+            overlay.classList.remove('hidden');
+            
+            // Small animation effect
+            setTimeout(() => {
+                overlay.querySelector('.scale-95')?.classList.remove('scale-95');
+                overlay.querySelector('.scale-95')?.classList.add('scale-100');
+            }, 10);
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Living - Collection</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .bg-pl-yellow { background-color: #ffcc29; }
+        .bg-pl-yellow:hover { background-color: #f0c025; }
+        .nav-link { color: #9ca3af; font-size: 0.875rem; font-weight: 500; transition: all 0.2s; }
+        .nav-link:hover, .nav-active { color: #111827; }
+        .nav-active { border-bottom: 2px solid #111827; padding-bottom: 2px; }
+    </style>
+</head>
+<body class="bg-white text-gray-800 antialiased">
+
+    <header class="bg-white border-b border-gray-100 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-10">
+                <div class="text-xl font-bold text-yellow-500 tracking-tighter">
+                    <i class="fa-solid fa-couch mr-1"></i>Premium Living.
+                </div>
+                <nav class="hidden md:flex gap-6">
+                    <a href="customer_product_list.html" class="nav-active">Products</a>
+                    <a href="about_us.html" class="nav-link">About Us</a>
+                    <a href="customer_order_list.html" class="nav-link">My Orders</a>
+                    <a href="customer_profile.html" class="nav-link">Profile</a>
+                </nav>
+            </div>
+            <div class="flex items-center gap-4">
+                <span class="text-xs font-bold text-gray-400 uppercase">CUST-8801</span>
+                <button onclick="location.href='customer_order_list.html'" class="text-gray-400 hover:text-black transition-colors" title="Shopping Cart">
+                    <i class="fa-solid fa-shopping-cart text-lg"></i>
+                </button>
+                <button onclick="location.href='index.html'" class="text-gray-400 hover:text-black transition-colors" title="Logout">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div class="flex flex-col md:flex-row justify-between items-end mb-10 gap-4">
+            <div>
+                <h1 class="text-3xl font-black">Furniture Collection</h1>
+                <p class="text-sm text-gray-400">Discover our handcrafted premium items.</p>
+            </div>
+            <select id="sort" onchange="sortProducts()" class="text-sm border-none bg-gray-50 rounded-lg p-2 focus:ring-0 cursor-pointer">
+                <option value="default">Sort by: Featured</option>
+                <option value="low">Price: Low to High</option>
+                <option value="high">Price: High to Low</option>
+            </select>
+        </div>
+
+        <div id="grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8"></div>
+    </main>
+
+    <script>
+        const products = [
+            { id:'FURN-001', name:'Solid Oak Dining Chair', price:1200, stock:15, img:'images/chair.png' },
+            { id:'FURN-002', name:'Classic Oak Dining Table', price:3200, stock:0, img:'images/table.png' },
+            { id:'FURN-003', name:'Premium Grey Sofa', price:4250, stock:8, img:'images/sofa.png' },
+            { id:'FURN-004', name:'Solid Oak Wardrobe', price:5500, stock:3, img:'images/wardrobe.png' },
+            { id:'FURN-005', name:'Industrial Storage Rack', price:2850, stock:0, img:'images/storage_rack.png' },
+            { id:'FURN-006', name:'Classic Oak Bed Frame', price:4980, stock:12, img:'images/bed_frame.png' }
+        ];
+
+        function render(data) {
+            const container = document.getElementById('grid');
+            container.innerHTML = data.map(p => `
+                <div class="group border border-gray-100 rounded-2xl overflow-hidden hover:shadow-xl transition-all">
+                    <div class="h-64 bg-gray-50 relative overflow-hidden flex items-center justify-center text-gray-300">
+                        ${p.img ? `<img src="${p.img}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" onerror="this.outerHTML='<i class=\\'fa-solid fa-image text-4xl\\'></i>'">` : '<i class="fa-solid fa-image text-4xl"></i>'}
+                        ${p.stock === 0 ? '<span class="absolute top-4 left-4 bg-red-600 text-white text-[10px] px-2 py-1 rounded-full font-bold uppercase">Sold Out</span>' : ''}
+                    </div>
+                    <div class="p-5">
+                        <h3 class="font-bold text-gray-900">${p.name}</h3>
+                        <div class="flex justify-between items-center mt-4 pt-4 border-t border-gray-50">
+                            <span class="text-lg font-black">HK$${p.price.toLocaleString()}</span>
+                            <span class="text-[10px] font-bold ${p.stock > 0 ? 'text-green-500' : 'text-red-500'} uppercase">Stock: ${p.stock}</span>
+                        </div>
+                        ${p.stock > 0 
+                            ? `<a href="customer_make_order.html?id=${p.id}" class="block w-full mt-4 bg-pl-yellow text-center text-gray-900 font-bold py-3 rounded-xl text-sm transition-all">Order Now</a>`
+                            : `<button disabled class="w-full mt-4 bg-gray-100 text-gray-400 font-bold py-3 rounded-xl text-sm cursor-not-allowed">Unavailable</button>`}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function sortProducts() {
+            const val = document.getElementById('sort').value;
+            let sorted = [...products];
+            if(val === 'low') sorted.sort((a,b) => a.price - b.price);
+            if(val === 'high') sorted.sort((a,b) => b.price - a.price);
+            render(sorted);
+        }
+
+        render(products);
+    </script>
+</body>
+</html>

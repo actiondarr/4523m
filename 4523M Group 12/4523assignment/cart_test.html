@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cart Test</title>
+    <script src="main.js"></script>
+</head>
+<body>
+    <h1>Shopping Cart Test</h1>
+    <div id="output"></div>
+
+    <script>
+        function runTest() {
+            const output = document.getElementById('output');
+            let log = [];
+
+            // Clear any existing data
+            localStorage.clear();
+            log.push('Cleared localStorage');
+
+            // Simulate login
+            localStorage.setItem('pl_user', JSON.stringify({
+                role: 'customer',
+                username: 'customer',
+                customerId: 'CUST-8801'
+            }));
+            log.push('Simulated login');
+
+            // Simulate adding item to cart (like in customer_make_order.html)
+            const currentPid = 'FURN-001';
+            const currentProduct = {
+                name: 'Solid Oak Dining Chair',
+                price: 1200,
+                img: 'images/chair.png'
+            };
+            const qty = 2;
+
+            let existingCart = JSON.parse(localStorage.getItem('pl_cart') || '[]');
+            log.push('Loaded existing cart: ' + JSON.stringify(existingCart));
+
+            // Check if item already exists in cart
+            let existingItem = existingCart.find(item => item.furnitureId === currentPid);
+
+            if (existingItem) {
+                existingItem.quantity += qty;
+                existingItem.totalAmount = existingItem.quantity * currentProduct.price;
+                log.push('Updated existing item');
+            } else {
+                const newItem = {
+                    furnitureId: currentPid,
+                    furnitureName: currentProduct.name,
+                    img: currentProduct.img,
+                    price: currentProduct.price,
+                    quantity: qty,
+                    totalAmount: currentProduct.price * qty
+                };
+                existingCart.push(newItem);
+                log.push('Added new item: ' + JSON.stringify(newItem));
+            }
+
+            localStorage.setItem('pl_cart', JSON.stringify(existingCart));
+            log.push('Saved cart to localStorage: ' + JSON.stringify(existingCart));
+
+            // Now simulate loading cart (like in customer_order_list.html)
+            const loadedCart = JSON.parse(localStorage.getItem('pl_cart') || '[]');
+            log.push('Loaded cart from localStorage: ' + JSON.stringify(loadedCart));
+
+            if (loadedCart.length === 0) {
+                log.push('Cart appears empty');
+            } else {
+                log.push('Cart has ' + loadedCart.length + ' items');
+                loadedCart.forEach((item, index) => {
+                    log.push(`Item ${index + 1}: ${item.furnitureName}, Qty: ${item.quantity}, Total: HK$${item.totalAmount}`);
+                });
+            }
+
+            // Display results
+            output.innerHTML = log.map(line => `<p>${line}</p>`).join('');
+        }
+
+        // Run test on page load
+        runTest();
+    </script>
+</body>
+</html></content>
+<parameter name="filePath">c:\Users\user\Downloads\OneDrive_2026-04-09\4523assignment v2\4523assignment\cart_test.html

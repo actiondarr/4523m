@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Living - Login</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .bg-pl-yellow { background-color: #ffcc29; }
+        .bg-pl-yellow:hover { background-color: #f0c025; }
+        .pl-input { width: 100%; border: 1px solid #d1d5db; border-radius: 0.75rem; padding: 0.95rem; font-size: 0.95rem; outline: none; transition: all 0.2s; }
+        .pl-input:focus { border-color: #ffcc29; box-shadow: 0 0 0 3px rgba(255, 204, 41, 0.2); }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <header class="bg-white border-b border-gray-100 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+            <div class="text-3xl font-bold tracking-tighter text-yellow-500 flex items-center gap-2">
+                <i class="fa-solid fa-couch"></i> Premium Living.
+            </div>
+            <a href="index.html" class="inline-flex items-center gap-2 px-4 py-2 rounded-full border border-gray-200 bg-white text-gray-700 text-sm font-semibold hover:bg-gray-50 transition">
+                <i class="fa-solid fa-arrow-left"></i> Back
+            </a>
+        </div>
+    </header>
+
+    <main class="flex-grow flex items-center justify-center p-6">
+        <div class="max-w-3xl w-full bg-white rounded-3xl shadow-xl border border-gray-100 overflow-hidden">
+            <div class="bg-gradient-to-r from-yellow-100 to-yellow-50 px-8 py-10 text-center">
+                <div class="text-sm uppercase tracking-[0.35em] text-gray-500 mb-4">Secure Access</div>
+                <h1 class="text-4xl font-black text-gray-900 mb-2">Login to Premium Living</h1>
+                <p class="text-gray-500 max-w-2xl mx-auto">Select your role and sign in to continue to the customer or staff portal.</p>
+            </div>
+
+            <div class="px-8 py-10">
+                <form id="loginForm" class="space-y-6">
+                    <div>
+                        <label for="role" class="block text-sm font-semibold text-gray-700 mb-2">Role</label>
+                        <select id="role" class="pl-input" required>
+                            <option value="customer">Customer</option>
+                            <option value="staff">Staff</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label for="username" class="block text-sm font-semibold text-gray-700 mb-2">Username</label>
+                        <input type="text" id="username" placeholder="Enter username" class="pl-input" required>
+                    </div>
+
+                    <div>
+                        <label for="password" class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
+                        <input type="password" id="password" placeholder="Enter password" class="pl-input" required>
+                    </div>
+
+                    <div id="errorMessage" class="hidden text-red-600 text-sm font-medium"></div>
+
+                    <button type="submit" class="w-full bg-pl-yellow text-gray-900 font-bold py-4 rounded-2xl shadow-sm hover:shadow-md transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-right-to-bracket"></i> Sign In
+                    </button>
+                </form>
+
+                <div class="mt-8 text-sm text-gray-500 space-y-3">
+                    <p><span class="font-semibold">Sample credentials:</span></p>
+                    <p><strong>Customer:</strong> customer / customer123</p>
+                    <p><strong>Staff:</strong> staff / staff123</p>
+                    <p class="pt-2"><a href="register.html" class="text-yellow-600 hover:text-yellow-700 font-semibold">Don't have an account? Register here</a></p>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="py-6 text-center text-xs text-gray-400 border-t border-gray-100">
+        &copy; 2026 Premium Living Furniture | ITP4523M Project
+    </footer>
+
+    <script>
+        const credentials = {
+            customer: { username: 'customer', password: 'customer123', redirect: 'customer_product_list.html' },
+            staff: { username: 'staff', password: 'staff123', redirect: 'staff_index.html' }
+        };
+
+        function checkRegisteredUser(username, password, role) {
+            const registeredUsers = JSON.parse(localStorage.getItem('pl_registered_users') || '[]');
+            return registeredUsers.find(user => user.username === username && user.password === password && user.role === role);
+        }
+
+        function updateFormRole(role) {
+            document.getElementById('role').value = role;
+            document.getElementById('username').value = role === 'staff' ? 'staff' : 'customer';
+            document.getElementById('password').value = '';
+        }
+
+        function getQueryParam(name) {
+            const params = new URLSearchParams(window.location.search);
+            return params.get(name);
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const initialRole = getQueryParam('role');
+            if (initialRole === 'staff' || initialRole === 'customer') {
+                updateFormRole(initialRole);
+            }
+
+            document.getElementById('role').addEventListener('change', (event) => {
+                updateFormRole(event.target.value);
+            });
+
+            document.getElementById('loginForm').addEventListener('submit', (event) => {
+                event.preventDefault();
+                const role = document.getElementById('role').value;
+                const username = document.getElementById('username').value.trim();
+                const password = document.getElementById('password').value.trim();
+                const errorMessage = document.getElementById('errorMessage');
+
+                // Check demo accounts first
+                const expected = credentials[role];
+                let user = null;
+                
+                if (username === expected.username && password === expected.password) {
+                    user = { role: role, username: username, customerId: role === 'customer' ? 'CUST-8801' : null };
+                } else {
+                    // Check registered users
+                    user = checkRegisteredUser(username, password, role);
+                }
+
+                if (user) {
+                    // Store user info in localStorage
+                    localStorage.setItem('pl_user', JSON.stringify({
+                        role: user.role,
+                        username: user.username,
+                        customerId: user.customerId
+                    }));
+                    
+                    // Redirect to the intended page or default page
+                    const redirectUrl = sessionStorage.getItem('pl_redirect_after_login') || expected.redirect;
+                    sessionStorage.removeItem('pl_redirect_after_login');
+                    window.location.href = redirectUrl;
+                    return;
+                }
+
+                errorMessage.textContent = 'Invalid username or password. Please try again.';
+                errorMessage.classList.remove('hidden');
+            });
+        });
+    </script>
+</body>
+</html>

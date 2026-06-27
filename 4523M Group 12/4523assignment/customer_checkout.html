@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Premium Living - Checkout</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .bg-pl-yellow { background-color: #ffcc29; }
+        .bg-pl-yellow:hover { background-color: #f0c025; }
+        .text-pl-yellow { color: #ffcc29; }
+        .pl-input {
+            width: 100%; border: 1px solid #d1d5db; border-radius: 0.5rem;
+            padding: 0.75rem; font-size: 0.875rem; outline: none; transition: all 0.2s;
+        }
+        .pl-input:focus { border-color: #ffcc29; box-shadow: 0 0 0 3px rgba(255, 204, 41, 0.2); }
+        
+        /* Custom Radio Card Styling - Yellow Theme */
+        .radio-card:checked + div {
+            border-color: #ffcc29;
+            background-color: #fefce8; /* Tailwind yellow-50 */
+        }
+        .radio-card:checked + div .check-icon {
+            opacity: 1;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800 font-sans antialiased min-h-screen">
+
+    <header class="bg-white border-b border-gray-100 sticky top-0 z-50">
+        <div class="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
+            <div class="text-xl font-bold tracking-tighter text-yellow-500">
+                <i class="fa-solid fa-couch mr-1"></i>Premium Living. <span class="text-gray-400 font-normal text-sm ml-2 hidden sm:inline-block">Secure Checkout</span>
+            </div>
+            <div class="flex items-center gap-4">
+                <a href="about_us.html" class="text-sm text-gray-500 hover:text-gray-900 transition-colors flex items-center gap-1">
+                    <i class="fa-solid fa-info-circle"></i> About Us
+                </a>
+                <a href="customer_order_list.html" class="text-sm text-gray-500 hover:text-gray-900 transition-colors flex items-center gap-2"><i class="fa-solid fa-arrow-left"></i> Back to Cart</a>
+                <a href="#" onclick="handleLogout()" class="text-gray-400 hover:text-black transition-colors" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></a>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-5xl mx-auto px-4 py-10">
+        <form id="checkoutForm" onsubmit="confirmOrder(event)" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+            
+            <!-- Step 1: Delivery -->
+            <div class="p-8 border-b border-gray-100">
+                <h2 class="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center text-sm">1</span> Delivery Options
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="delivery" value="free" class="radio-card peer sr-only" checked onchange="updateSummary()">
+                        <div class="border-2 border-gray-200 rounded-xl p-5 text-center transition-all hover:border-yellow-400 h-full">
+                            <i class="fa-solid fa-circle-check check-icon absolute top-3 right-3 text-yellow-500 opacity-0 transition-opacity"></i>
+                            <h3 class="font-bold text-gray-900 mb-1">Free Delivery</h3>
+                            <p class="text-xs text-gray-500 mb-3">4 - 7 Working Days</p>
+                            <span class="text-sm font-bold text-yellow-600">Free</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="delivery" value="standard" class="radio-card peer sr-only" onchange="updateSummary()">
+                        <div class="border-2 border-gray-200 rounded-xl p-5 text-center transition-all hover:border-yellow-400 h-full">
+                            <i class="fa-solid fa-circle-check check-icon absolute top-3 right-3 text-yellow-500 opacity-0 transition-opacity"></i>
+                            <h3 class="font-bold text-gray-900 mb-1">Standard Delivery</h3>
+                            <p class="text-xs text-gray-500 mb-3">2 - 3 Working Days</p>
+                            <span class="text-sm font-bold text-gray-900">+$30</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="delivery" value="express" class="radio-card peer sr-only" onchange="updateSummary()">
+                        <div class="border-2 border-gray-200 rounded-xl p-5 text-center transition-all hover:border-yellow-400 h-full">
+                            <i class="fa-solid fa-circle-check check-icon absolute top-3 right-3 text-yellow-500 opacity-0 transition-opacity"></i>
+                            <h3 class="font-bold text-gray-900 mb-1">Express Delivery</h3>
+                            <p class="text-xs text-gray-500 mb-3">Next Working Day</p>
+                            <span class="text-sm font-bold text-gray-900">+$150</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Step 2: Receiver Info -->
+            <div class="p-8 border-b border-gray-100 bg-gray-50/50">
+                <h2 class="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center text-sm">2</span> Shipping Information
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">Last Name *</label>
+                        <input type="text" required class="pl-input bg-white" placeholder="e.g. Chan">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">First Name *</label>
+                        <input type="text" required class="pl-input bg-white" placeholder="e.g. Tai Man">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">Email Address *</label>
+                        <input type="email" required class="pl-input bg-white" placeholder="example@email.com">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">Phone Number *</label>
+                        <input type="tel" required class="pl-input bg-white" placeholder="9876 5432">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">Block / Floor / Flat *</label>
+                        <input type="text" required class="pl-input bg-white" placeholder="e.g. Flat A, 12/F, Block 5">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-600 mb-1">District / Street / Building *</label>
+                        <input type="text" required class="pl-input bg-white" placeholder="e.g. Excellence Building, Kowloon">
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-xs font-bold text-gray-600 mb-1">Order Remarks (Optional)</label>
+                        <textarea class="pl-input bg-white" rows="2" placeholder="Any special instructions for delivery?"></textarea>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 3: Payment -->
+            <div class="p-8 border-b border-gray-100">
+                <h2 class="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center text-sm">3</span> Payment Method
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="payment" value="bank" class="radio-card peer sr-only" checked onchange="updateSummary()">
+                        <div class="border-2 border-gray-200 rounded-xl p-5 text-center transition-all hover:border-yellow-400 h-full">
+                            <i class="fa-solid fa-circle-check check-icon absolute top-3 right-3 text-yellow-500 opacity-0 transition-opacity"></i>
+                            <h3 class="font-bold text-gray-900 mb-1">Bank Transfer / FPS</h3>
+                            <span class="text-xs text-green-600 font-bold">No Admin Fee</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="payment" value="credit" class="radio-card peer sr-only" onchange="updateSummary()">
+                        <div class="border-2 border-gray-200 rounded-xl p-5 text-center transition-all hover:border-yellow-400 h-full">
+                            <i class="fa-solid fa-circle-check check-icon absolute top-3 right-3 text-yellow-500 opacity-0 transition-opacity"></i>
+                            <h3 class="font-bold text-gray-900 mb-1">Credit Card (PayPal)</h3>
+                            <span class="text-xs text-gray-500">+3.6% Admin Fee</span>
+                        </div>
+                    </label>
+                    <label class="cursor-pointer relative">
+                        <input type="radio" name="payment" value="cod" class="radio-card peer sr-only" onchange="updateSummary()">
+                        <div class="border-2 border-gray-200 rounded-xl p-5 text-center transition-all hover:border-yellow-400 h-full">
+                            <i class="fa-solid fa-circle-check check-icon absolute top-3 right-3 text-yellow-500 opacity-0 transition-opacity"></i>
+                            <h3 class="font-bold text-gray-900 mb-1">Cash on Delivery</h3>
+                            <span class="text-xs text-gray-500">+$50 Handling Fee</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Step 4: Confirm -->
+            <div class="p-8 bg-gray-50">
+                <h2 class="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2">
+                    <span class="w-6 h-6 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center text-sm">4</span> Confirm Order
+                </h2>
+                
+                <div class="bg-white p-6 rounded-xl border border-gray-200 mb-6">
+                    <div class="flex justify-between text-sm mb-3">
+                        <span class="text-gray-500">Cart Subtotal:</span>
+                        <span class="font-medium text-gray-900" id="sumSubtotal">HK$0</span>
+                    </div>
+                    <div class="flex justify-between text-sm mb-3">
+                        <span class="text-gray-500">Delivery Fee:</span>
+                        <span class="font-medium text-gray-900" id="sumDelivery">HK$0</span>
+                    </div>
+                    <div class="flex justify-between text-sm mb-4 pb-4 border-b border-gray-100">
+                        <span class="text-gray-500">Payment Admin Fee:</span>
+                        <span class="font-medium text-gray-900" id="sumPayment">HK$0</span>
+                    </div>
+                    <div class="flex justify-between items-end">
+                        <span class="font-bold text-gray-900">Total Amount:</span>
+                        <span class="text-3xl font-black text-red-600 tracking-tight" id="sumTotal">HK$0</span>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full bg-pl-yellow hover:bg-yellow-400 text-gray-900 font-bold py-4 rounded-xl shadow-md transition-all text-lg flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-lock"></i> Complete Checkout
+                </button>
+            </div>
+        </form>
+    </main>
+
+    <!-- Success Feedback Overlay -->
+    <div id="successOverlay" class="hidden fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-3xl p-10 max-w-sm w-full text-center shadow-2xl">
+            <div class="w-20 h-20 bg-green-50 text-green-500 rounded-full flex items-center justify-center mx-auto mb-6">
+                <i class="fa-solid fa-check text-4xl"></i>
+            </div>
+            <h3 class="text-2xl font-bold text-gray-900 mb-2">Order Confirmed!</h3>
+            <p class="text-sm text-gray-500 mb-8">Thank you! Your order has been placed successfully.</p>
+            <button onclick="window.location.href='customer_order_list.html'" class="w-full bg-pl-yellow text-gray-900 font-bold py-3.5 rounded-xl hover:shadow-md transition-all shadow-sm">
+                View My Orders
+            </button>
+        </div>
+    </div>
+
+    <script src="main.js"></script>
+    <script>
+        let cartTotal = 0;
+
+        function loadCartData() {
+            const cart = JSON.parse(localStorage.getItem('pl_cart') || '[]');
+            if(cart.length === 0) {
+                alert("Your cart is empty! Redirecting to products.");
+                window.location.href = "customer_product_list.html";
+                return;
+            }
+            
+            cartTotal = cart.reduce((sum, item) => sum + item.totalAmount, 0);
+            updateSummary();
+        }
+
+        function updateSummary() {
+            const deliveryOption = document.querySelector('input[name="delivery"]:checked').value;
+            const paymentOption = document.querySelector('input[name="payment"]:checked').value;
+
+            let deliveryFee = 0;
+            if (deliveryOption === 'standard') deliveryFee = 30;
+            if (deliveryOption === 'express') deliveryFee = 150;
+
+            let paymentFee = 0;
+            if (paymentOption === 'credit') paymentFee = Math.round(cartTotal * 0.036);
+            if (paymentOption === 'cod') paymentFee = 50;
+
+            const finalTotal = cartTotal + deliveryFee + paymentFee;
+
+            document.getElementById('sumSubtotal').textContent = `HK$${cartTotal.toLocaleString()}`;
+            document.getElementById('sumDelivery').textContent = `HK$${deliveryFee.toLocaleString()}`;
+            document.getElementById('sumPayment').textContent = `HK$${paymentFee.toLocaleString()}`;
+            document.getElementById('sumTotal').textContent = `HK$${finalTotal.toLocaleString()}`;
+        }
+
+        function confirmOrder(e) {
+            e.preventDefault();
+            
+            // Check if user is logged in
+            if (!requireLogin()) {
+                return; // requireLogin will redirect to login page
+            }
+            
+            const cart = JSON.parse(localStorage.getItem('pl_cart') || '[]');
+            let orders = JSON.parse(localStorage.getItem('pl_orders') || '[]');
+            
+            const orderDate = new Date().toISOString().split('T')[0];
+            
+            // Calculate delivery date based on option
+            const deliveryOption = document.querySelector('input[name="delivery"]:checked').value;
+            let daysToAdd = 5; // Default free
+            if (deliveryOption === 'standard') daysToAdd = 3;
+            if (deliveryOption === 'express') daysToAdd = 1;
+            
+            const dDate = new Date();
+            dDate.setDate(dDate.getDate() + daysToAdd);
+            const deliveryDateStr = dDate.toISOString().split('T')[0];
+
+            // Moves the individual items from shopping cart to order history
+            cart.forEach(item => {
+                orders.unshift({
+                    orderId: 'ORD-8801-' + Math.floor(Math.random() * 9000 + 1000),
+                    orderDate: orderDate,
+                    deliveryDate: deliveryDateStr,
+                    customerId: 'CUST-8801',
+                    furnitureId: item.furnitureId,
+                    furnitureName: item.furnitureName,
+                    img: item.img,
+                    quantity: item.quantity,
+                    totalAmount: item.totalAmount, // Note: Shipping fee kept out of individual item total for simplicity
+                    status: 'Open'
+                });
+            });
+
+            // Save to orders, clear cart
+            localStorage.setItem('pl_orders', JSON.stringify(orders));
+            localStorage.removeItem('pl_cart');
+
+            // Show success modal
+            document.getElementById('successOverlay').classList.remove('hidden');
+        }
+
+        document.addEventListener('DOMContentLoaded', loadCartData);
+    </script>
+</body>
+</html>
