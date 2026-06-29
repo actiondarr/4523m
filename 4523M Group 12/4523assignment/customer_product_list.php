@@ -5,7 +5,7 @@ require_once __DIR__ . '/includes/functions.php';
 
 $products = fetchAllFurnitureWithStock($conn);
 $user = currentUser();
-$displayId = $user['display'] ?? '';
+$displayId = isCustomerLoggedIn() ? ($user['display'] ?? '') : '';
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -45,7 +45,7 @@ $displayId = $user['display'] ?? '';
                 <button onclick="location.href='customer_order_list.php'" class="text-gray-400 hover:text-black transition-colors" title="Shopping Cart">
                     <i class="fa-solid fa-shopping-cart text-lg"></i>
                 </button>
-                <a href="<?= isCustomerLoggedIn() ? 'logout.php' : 'login.php' ?>" class="text-gray-400 hover:text-black transition-colors" title="Logout">
+                <a href="<?= isCustomerLoggedIn() ? 'logout.php' : 'login.php' ?>" class="text-gray-400 hover:text-black transition-colors" title="<?= isCustomerLoggedIn() ? 'Logout' : 'Login' ?>">
                     <i class="fa-solid fa-right-from-bracket"></i>
                 </a>
             </div>
@@ -57,13 +57,20 @@ $displayId = $user['display'] ?? '';
                 <h1 class="text-3xl font-black">Furniture Collection</h1>
                 <p class="text-sm text-gray-400">Discover our handcrafted premium items.</p>
             </div>
-            <select id="sort" onchange="applyFilters()" class="text-sm border-none bg-gray-50 rounded-lg p-2 focus:ring-0 cursor-pointer">
+            <div class="flex flex-col sm:flex-row gap-3 w-full lg:w-auto">
+                <div class="relative flex-1 sm:min-w-[240px]">
+                    <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"></i>
+                    <input type="text" id="searchInput" placeholder="Search by name, code, description..." oninput="applyFilters()"
+                           class="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50 focus:outline-none focus:border-yellow-400">
+                </div>
+                <select id="sort" onchange="applyFilters()" class="text-sm border-none bg-gray-50 rounded-lg p-2 focus:ring-0 cursor-pointer">
                 <option value="default">Sort by: Featured</option>
                 <option value="low">Price: Low to High</option>
                 <option value="high">Price: High to Low</option>
                 <option value="name">Name: A to Z</option>
                 <option value="stock">Stock: High to Low</option>
             </select>
+            </div>
         </div>
         <div class="flex flex-wrap items-center gap-3 mb-10">
             <span class="text-xs font-bold text-gray-400 uppercase"><i class="fa-solid fa-filter mr-1"></i> Collection:</span>
@@ -124,9 +131,17 @@ $displayId = $user['display'] ?? '';
 
         function applyFilters() {
             const val = document.getElementById('sort').value;
+            const query = (document.getElementById('searchInput').value || '').trim().toLowerCase();
             let filtered = activeCategory === 'all'
                 ? [...products]
                 : products.filter(p => p.category === activeCategory);
+            if (query) {
+                filtered = filtered.filter(p =>
+                    p.name.toLowerCase().includes(query) ||
+                    p.code.toLowerCase().includes(query) ||
+                    (p.desc || '').toLowerCase().includes(query)
+                );
+            }
             if (val === 'low') filtered.sort((a,b) => a.price - b.price);
             else if (val === 'high') filtered.sort((a,b) => b.price - a.price);
             else if (val === 'name') filtered.sort((a,b) => a.name.localeCompare(b.name));

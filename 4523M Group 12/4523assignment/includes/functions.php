@@ -1,5 +1,117 @@
 <?php
 
+function appUrl(string $path = ''): string
+{
+    $scriptDir = str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? ''));
+    $base = str_ends_with($scriptDir, '/actions') ? dirname($scriptDir) : $scriptDir;
+    $path = ltrim(str_replace('\\', '/', $path), '/');
+    return rtrim($base, '/') . ($path !== '' ? '/' . $path : '');
+}
+
+function isValidEmail(string $email): bool
+{
+    return (bool) preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/', trim($email));
+}
+
+function isValidHKPhone(string $phone): bool
+{
+    $digits = preg_replace('/\D/', '', $phone);
+    return (bool) preg_match('/^\d{8}$/', $digits);
+}
+
+function minPasswordLength(): int
+{
+    return 6;
+}
+
+function orderQuantityChangesLocked(int $statusCode): bool
+{
+    return in_array($statusCode, [3, 4], true);
+}
+
+function validateCheckoutInput(array $input): ?string
+{
+    $required = [
+        'firstName' => 'First name',
+        'lastName' => 'Last name',
+        'email' => 'Email',
+        'phone' => 'Phone number',
+        'block' => 'Block / floor / flat',
+        'district' => 'District / street / building',
+    ];
+    foreach ($required as $field => $label) {
+        if (trim($input[$field] ?? '') === '') {
+            return $label . ' is required.';
+        }
+    }
+    if (!isValidEmail($input['email'] ?? '')) {
+        return 'Please enter a valid email address.';
+    }
+    if (!isValidHKPhone($input['phone'] ?? '')) {
+        return 'Phone must be 8 digits (HK).';
+    }
+    $delivery = $input['delivery'] ?? 'free';
+    if (!in_array($delivery, ['free', 'standard', 'express'], true)) {
+        return 'Invalid delivery option.';
+    }
+    $payment = $input['payment'] ?? 'bank';
+    if (!in_array($payment, ['bank', 'credit', 'cod'], true)) {
+        return 'Invalid payment option.';
+    }
+    return null;
+}
+
+function validateProfileInput(array $input): ?string
+{
+    if (trim($input['contact'] ?? '') === '') {
+        return 'Contact number is required.';
+    }
+    if (!isValidHKPhone($input['contact'] ?? '')) {
+        return 'Phone must be 8 digits (HK).';
+    }
+    if (trim($input['address'] ?? '') === '') {
+        return 'Address is required.';
+    }
+    $password = trim($input['password'] ?? '');
+    if ($password !== '' && strlen($password) < minPasswordLength()) {
+        return 'Password must be at least ' . minPasswordLength() . ' characters.';
+    }
+    return null;
+}
+
+function validateRegisterInput(array $input): ?string
+{
+    $required = [
+        'firstName' => 'First name',
+        'lastName' => 'Last name',
+        'email' => 'Email',
+        'phone' => 'Phone number',
+        'block' => 'Block / floor / flat',
+        'district' => 'District / street / building',
+        'username' => 'Username',
+    ];
+    foreach ($required as $field => $label) {
+        if (trim($input[$field] ?? '') === '') {
+            return $label . ' is required.';
+        }
+    }
+    if (!isValidEmail($input['email'] ?? '')) {
+        return 'Please enter a valid email address.';
+    }
+    if (!isValidHKPhone($input['phone'] ?? '')) {
+        return 'Phone must be 8 digits (HK).';
+    }
+    $password = $input['password'] ?? '';
+    $confirmPassword = $input['confirmPassword'] ?? '';
+    if ($password !== $confirmPassword) {
+        return 'Passwords do not match.';
+    }
+    if (strlen($password) < minPasswordLength()) {
+        return 'Password must be at least ' . minPasswordLength() . ' characters long.';
+    }
+    return null;
+}
+
 function orderStatusLabel(int $code): string
 {
     $map = [1 => 'Open', 2 => 'Approved', 3 => 'Rejected', 4 => 'Delivered', 5 => 'Cancelled'];
@@ -144,6 +256,27 @@ function restoreMaterialsForOrder(mysqli $conn, int $oid): void
     mysqli_stmt_close($stmt);
 }
 
+function restoreMaterialsForFurniture(mysqli $conn, int $fid, int $qty): void
+{
+    if ($qty <= 0) {
+        return;
+    }
+
+    $matStmt = mysqli_prepare($conn, "SELECT mid, pmqty FROM FurnitureMaterials WHERE fid = ?");
+    mysqli_stmt_bind_param($matStmt, 'i', $fid);
+    mysqli_stmt_execute($matStmt);
+    $mats = mysqli_stmt_get_result($matStmt);
+    while ($mat = mysqli_fetch_assoc($mats)) {
+        $restore = (int) $mat['pmqty'] * $qty;
+        $mid = (int) $mat['mid'];
+        $upd = mysqli_prepare($conn, "UPDATE Materials SET mqty = mqty + ? WHERE mid = ?");
+        mysqli_stmt_bind_param($upd, 'ii', $restore, $mid);
+        mysqli_stmt_execute($upd);
+        mysqli_stmt_close($upd);
+    }
+    mysqli_stmt_close($matStmt);
+}
+
 function deductMaterialsForWholeOrder(mysqli $conn, int $oid): bool
 {
     $stmt = mysqli_prepare($conn, "SELECT fid, oqty FROM OrderFurnitures WHERE oid = ?");
@@ -209,6 +342,74 @@ function initCart(): void
     }
 }
 
+function sanitizeLoginRedirect(string $redirect): ?string
+{
+    if (str_contains($redirect, '://') || str_starts_with($redirect, '//')) {
+        return null;
+    }
+    $basename = basename($redirect);
+    if (!str_ends_with($basename, '.php')) {
+        return null;
+    }
+    return $basename;
+}
+
+function storePendingCartAdd(int $fid, int $qty): void
+{
+    $_SESSION['pending_cart'] = ['fid' => $fid, 'qty' => $qty];
+}
+
+function addItemToCart(mysqli $conn, int $fid, int $qty): array
+{
+    initCart();
+    $stmt = mysqli_prepare($conn, "SELECT fid, fname, fprice, fimage FROM Furnitures WHERE fid = ?");
+    mysqli_stmt_bind_param($stmt, 'i', $fid);
+    mysqli_stmt_execute($stmt);
+    $product = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+    if (!$product) {
+        return ['success' => false, 'message' => 'Product not found'];
+    }
+    $stock = getFurnitureStock($conn, $fid);
+    if ($qty > $stock) {
+        return ['success' => false, 'message' => 'Insufficient stock'];
+    }
+    $img = furnitureImagePath($fid, $product['fimage']);
+    $found = false;
+    foreach ($_SESSION['cart'] as &$item) {
+        if ($item['fid'] === $fid) {
+            $item['qty'] = min($stock, $item['qty'] + $qty);
+            $item['totalAmount'] = $item['qty'] * (float) $product['fprice'];
+            $found = true;
+            break;
+        }
+    }
+    unset($item);
+    if (!$found) {
+        $_SESSION['cart'][] = [
+            'fid' => $fid,
+            'fname' => $product['fname'],
+            'price' => (float) $product['fprice'],
+            'qty' => $qty,
+            'totalAmount' => $qty * (float) $product['fprice'],
+            'img' => $img,
+        ];
+    }
+    return ['success' => true, 'message' => ''];
+}
+
+function applyPendingCartAdd(mysqli $conn): array
+{
+    if (!isset($_SESSION['pending_cart'])) {
+        return ['success' => false, 'applied' => false, 'message' => ''];
+    }
+    $pending = $_SESSION['pending_cart'];
+    unset($_SESSION['pending_cart']);
+    $result = addItemToCart($conn, (int) $pending['fid'], (int) $pending['qty']);
+    $result['applied'] = true;
+    return $result;
+}
+
 function calcDeliveryFee(string $option): int
 {
     return match ($option) {
@@ -227,13 +428,33 @@ function calcPaymentFee(string $method, float $subtotal): int
     };
 }
 
+function deliveryLeadDaysMap(): array
+{
+    return ['free' => 4, 'standard' => 3, 'express' => 1];
+}
+
 function calcDeliveryDays(string $option): int
 {
-    return match ($option) {
-        'express' => 1,
-        'standard' => 3,
-        default => 5,
-    };
+    $map = deliveryLeadDaysMap();
+    return $map[$option] ?? $map['free'];
+}
+
+function hashPassword(string $password): string
+{
+    return password_hash($password, PASSWORD_DEFAULT);
+}
+
+function verifyPassword(string $password, string $storedHash): bool
+{
+    if (password_verify($password, $storedHash)) {
+        return true;
+    }
+    return hash_equals($storedHash, $password);
+}
+
+function passwordNeedsRehash(string $storedHash): bool
+{
+    return !str_starts_with($storedHash, '$2y$') && !str_starts_with($storedHash, '$2a$') && !str_starts_with($storedHash, '$2b$');
 }
 
 function calcOrderTotal(float $subtotal, string $delivery, string $payment): float
@@ -359,6 +580,10 @@ function resolveOrderCancelDeliveryDate(int $statusCode, ?string $expectedDate, 
 
     if (in_array($statusCode, [3, 5], true)) {
         return $expected ?: $confirmed;
+    }
+
+    if ($statusCode === 2) {
+        return $confirmed ?: $expected;
     }
 
     return $expected ?: $confirmed;
@@ -529,6 +754,155 @@ function fetchFurnitureStockOverview(mysqli $conn): array
     return $items;
 }
 
+function fetchStaffDashboardStats(mysqli $conn): array
+{
+    $openResult = mysqli_query($conn, "SELECT COUNT(*) AS cnt FROM Orders WHERE ostatus = 1");
+    $openOrders = (int) mysqli_fetch_assoc($openResult)['cnt'];
+
+    $threshold = materialLowStockThreshold();
+    $lowResult = mysqli_query($conn, "SELECT COUNT(*) AS cnt FROM Materials WHERE mqty < {$threshold}");
+    $lowStockMaterials = (int) mysqli_fetch_assoc($lowResult)['cnt'];
+
+    $todayResult = mysqli_query($conn, "SELECT COUNT(*) AS cnt FROM Orders WHERE DATE(odate) = CURDATE()");
+    $todayOrders = (int) mysqli_fetch_assoc($todayResult)['cnt'];
+
+    $pendingResult = mysqli_query($conn, "SELECT COUNT(*) AS cnt FROM Orders WHERE ostatus = 2");
+    $pendingDelivery = (int) mysqli_fetch_assoc($pendingResult)['cnt'];
+
+    return [
+        'openOrders' => $openOrders,
+        'lowStockMaterials' => $lowStockMaterials,
+        'todayOrders' => $todayOrders,
+        'pendingDelivery' => $pendingDelivery,
+    ];
+}
+
+function fetchFurnitureForEdit(mysqli $conn, int $fid): ?array
+{
+    $stmt = mysqli_prepare($conn, "SELECT fid, fname, fdesc, fprice, fimage FROM Furnitures WHERE fid = ? LIMIT 1");
+    mysqli_stmt_bind_param($stmt, 'i', $fid);
+    mysqli_stmt_execute($stmt);
+    $row = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+    if (!$row) {
+        return null;
+    }
+    $bomStmt = mysqli_prepare($conn, "SELECT mid, pmqty FROM FurnitureMaterials WHERE fid = ? ORDER BY mid");
+    mysqli_stmt_bind_param($bomStmt, 'i', $fid);
+    mysqli_stmt_execute($bomStmt);
+    $bomResult = mysqli_stmt_get_result($bomStmt);
+    $bom = [];
+    while ($bomRow = mysqli_fetch_assoc($bomResult)) {
+        $bom[] = ['mid' => (int) $bomRow['mid'], 'pmqty' => (int) $bomRow['pmqty']];
+    }
+    mysqli_stmt_close($bomStmt);
+    return [
+        'fid' => (int) $row['fid'],
+        'fname' => $row['fname'],
+        'fdesc' => $row['fdesc'],
+        'fprice' => (float) $row['fprice'],
+        'fimage' => furnitureImagePath((int) $row['fid'], $row['fimage'] ?? null),
+        'bom' => $bom,
+    ];
+}
+
+function fetchOrderReceipt(mysqli $conn, int $oid, int $cid): ?array
+{
+    $stmt = mysqli_prepare($conn,
+        "SELECT o.oid, o.odate, o.ototalamount, o.cid, o.odeliverydate, o.oexpecteddeliverydate,
+                o.odeliveraddress, o.odeliveryoption, o.opaymentmethod, o.ostatus,
+                c.cfirstname, c.clastname, c.cname, c.cemail, c.ctel
+         FROM Orders o
+         INNER JOIN Customers c ON o.cid = c.cid
+         WHERE o.oid = ? AND o.cid = ?
+         LIMIT 1");
+    mysqli_stmt_bind_param($stmt, 'ii', $oid, $cid);
+    mysqli_stmt_execute($stmt);
+    $order = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
+    mysqli_stmt_close($stmt);
+    if (!$order) {
+        return null;
+    }
+
+    $lineStmt = mysqli_prepare($conn,
+        "SELECT ofu.fid, ofu.oqty, f.fname, f.fprice, f.fimage
+         FROM OrderFurnitures ofu
+         INNER JOIN Furnitures f ON ofu.fid = f.fid
+         WHERE ofu.oid = ?");
+    mysqli_stmt_bind_param($lineStmt, 'i', $oid);
+    mysqli_stmt_execute($lineStmt);
+    $lineResult = mysqli_stmt_get_result($lineStmt);
+    $items = [];
+    $subtotal = 0.0;
+    while ($row = mysqli_fetch_assoc($lineResult)) {
+        $lineAmount = (float) $row['fprice'] * (int) $row['oqty'];
+        $subtotal += $lineAmount;
+        $fid = (int) $row['fid'];
+        $items[] = [
+            'fid' => $fid,
+            'code' => formatFurnitureCode($fid),
+            'fname' => $row['fname'],
+            'fimage' => furnitureImagePath($fid, $row['fimage'] ?? null),
+            'oqty' => (int) $row['oqty'],
+            'fprice' => (float) $row['fprice'],
+            'lineAmount' => $lineAmount,
+        ];
+    }
+    mysqli_stmt_close($lineStmt);
+
+    $deliveryOption = $order['odeliveryoption'] ?? 'free';
+    $paymentMethod = $order['opaymentmethod'] ?? 'bank';
+    $deliveryFee = calcDeliveryFee($deliveryOption);
+    $paymentFee = calcPaymentFee($paymentMethod, $subtotal);
+    $statusCode = (int) $order['ostatus'];
+    $deliveryDisplay = getOrderDeliveryDisplay(
+        $statusCode,
+        $order['oexpecteddeliverydate'] ?? null,
+        $order['odeliverydate'] ?? null
+    );
+
+    return [
+        'oid' => (int) $order['oid'],
+        'orderCode' => formatOrderCode((int) $order['oid']),
+        'orderDate' => date('Y-m-d', strtotime($order['odate'])),
+        'customerCode' => formatCustomerCode((int) $order['cid']),
+        'customerName' => formatCustomerContactName(
+            $order['cfirstname'] ?? null,
+            $order['clastname'] ?? null,
+            $order['cname'] ?? null
+        ),
+        'email' => $order['cemail'] ?? '',
+        'phone' => $order['ctel'] ?? '',
+        'deliveryAddress' => $order['odeliveraddress'],
+        'deliveryOption' => $deliveryOption,
+        'deliveryType' => formatDeliveryOptionLabel($deliveryOption),
+        'paymentMethod' => $paymentMethod,
+        'status' => orderStatusLabel($statusCode),
+        'statusCode' => $statusCode,
+        'deliveryDateLabel' => $deliveryDisplay['deliveryDateLabel'],
+        'deliveryDateValue' => $deliveryDisplay['deliveryDateValue'],
+        'items' => $items,
+        'subtotal' => $subtotal,
+        'deliveryFee' => $deliveryFee,
+        'paymentFee' => $paymentFee,
+        'total' => (float) $order['ototalamount'],
+    ];
+}
+
+function updateMaterialMetadata(mysqli $conn, int $mid, string $name, string $unit): bool
+{
+    $name = trim($name);
+    $unit = trim($unit);
+    if ($mid <= 0 || $name === '' || $unit === '') {
+        return false;
+    }
+    $stmt = mysqli_prepare($conn, "UPDATE Materials SET mname = ?, munit = ? WHERE mid = ?");
+    mysqli_stmt_bind_param($stmt, 'ssi', $name, $unit, $mid);
+    $ok = mysqli_stmt_execute($stmt) && mysqli_stmt_affected_rows($stmt) >= 0;
+    mysqli_stmt_close($stmt);
+    return $ok;
+}
+
 function fetchSalesReportSummary(mysqli $conn, string $fromDate, string $toDate): array
 {
     $reportRows = [];
@@ -536,6 +910,7 @@ function fetchSalesReportSummary(mysqli $conn, string $fromDate, string $toDate)
     $statusCounts = ['Open' => 0, 'Approved' => 0, 'Rejected' => 0, 'Delivered' => 0, 'Cancelled' => 0];
     $itemsSold = 0;
     $orderIds = [];
+    $orderStatusByOid = [];
 
     $lineSql = "SELECT o.oid, ofu.oqty, f.fid, f.fname, f.fprice, f.fimage, o.ostatus
         FROM Orders o
@@ -550,27 +925,31 @@ function fetchSalesReportSummary(mysqli $conn, string $fromDate, string $toDate)
 
     while ($row = mysqli_fetch_assoc($lineResult)) {
         $fid = (int) $row['fid'];
+        $oid = (int) $row['oid'];
         $oqty = (int) $row['oqty'];
         $sales = (float) $row['fprice'] * $oqty;
-        $status = orderStatusLabel((int) $row['ostatus']);
-        if (isset($statusCounts[$status])) {
-            $statusCounts[$status]++;
-        }
+        $orderStatusByOid[$oid] = orderStatusLabel((int) $row['ostatus']);
         $reportRows[] = [
-            'oid' => (int) $row['oid'],
+            'oid' => $oid,
             'fname' => $row['fname'],
             'image' => furnitureImagePath($fid, $row['fimage']),
             'oqty' => $oqty,
             'sales' => $sales,
         ];
         $itemsSold += $oqty;
-        $orderIds[(int) $row['oid']] = true;
+        $orderIds[$oid] = true;
         if (!isset($salesByFurniture[$row['fname']])) {
             $salesByFurniture[$row['fname']] = 0;
         }
         $salesByFurniture[$row['fname']] += $sales;
     }
     mysqli_stmt_close($lineStmt);
+
+    foreach ($orderStatusByOid as $status) {
+        if (isset($statusCounts[$status])) {
+            $statusCounts[$status]++;
+        }
+    }
 
     $productSubtotal = 0.0;
     $deliveryFees = 0.0;
@@ -583,7 +962,7 @@ function fetchSalesReportSummary(mysqli $conn, string $fromDate, string $toDate)
                  FROM Orders o
                  LEFT JOIN OrderFurnitures ofu ON o.oid = ofu.oid
                  LEFT JOIN Furnitures f ON ofu.fid = f.fid
-                 WHERE DATE(o.odate) BETWEEN ? AND ?
+                 WHERE DATE(o.odate) BETWEEN ? AND ? AND o.ostatus <> 3
                  GROUP BY o.oid, o.ototalamount, o.odeliveryoption, o.opaymentmethod
                  ORDER BY o.oid DESC";
     $orderStmt = mysqli_prepare($conn, $orderSql);

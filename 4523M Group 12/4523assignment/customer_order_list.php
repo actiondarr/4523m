@@ -4,11 +4,19 @@ require_once __DIR__ . '/Connections/db.php';
 require_once __DIR__ . '/includes/functions.php';
 
 requireCustomerLogin();
+
+$toastMsg = '';
+if (isset($_GET['cart_added']) && $_GET['cart_added'] === '1') {
+    $toastMsg = 'Item added to your cart.';
+} elseif (isset($_GET['error']) && $_GET['error'] === 'stock') {
+    $toastMsg = 'Could not add item — insufficient stock.';
+}
+
 initCart();
 
 $cid = (int) $_SESSION['user']['cid'];
 $user = currentUser();
-$displayId = $user['display'] ?? '';
+$displayId = isCustomerLoggedIn() ? ($user['display'] ?? '') : '';
 
 $sql = "SELECT o.oid, o.odate, o.ototalamount, o.cid, o.odeliverydate, o.oexpecteddeliverydate,
                o.odeliveryoption, o.odeliveraddress, o.ostatus,
@@ -85,18 +93,17 @@ $cart = array_map(function ($item) {
     $item['itemCode'] = formatFurnitureCode((int) $item['fid']);
     return $item;
 }, array_values($_SESSION['cart']));
-$toastMsg = '';
-if (isset($_GET['success']) && $_GET['success'] === 'cancelled') {
+if ($toastMsg === '' && isset($_GET['success']) && $_GET['success'] === 'cancelled') {
     $toastMsg = 'Order cancelled successfully.';
-} elseif (isset($_GET['error']) && $_GET['error'] === 'express') {
+} elseif ($toastMsg === '' && isset($_GET['error']) && $_GET['error'] === 'express') {
     $toastMsg = 'Express orders cannot be cancelled.';
-} elseif (isset($_GET['error']) && $_GET['error'] === 'rejected') {
+} elseif ($toastMsg === '' && isset($_GET['error']) && $_GET['error'] === 'rejected') {
     $toastMsg = 'This order was rejected and cannot be cancelled.';
-} elseif (isset($_GET['error']) && $_GET['error'] === 'locked') {
+} elseif ($toastMsg === '' && isset($_GET['error']) && $_GET['error'] === 'locked') {
     $toastMsg = 'This order cannot be cancelled (within 2 days of delivery or already completed).';
-} elseif (isset($_GET['error']) && $_GET['error'] === 'notfound') {
+} elseif ($toastMsg === '' && isset($_GET['error']) && $_GET['error'] === 'notfound') {
     $toastMsg = 'Order not found.';
-} elseif (isset($_GET['error']) && $_GET['error'] === 'cancelfailed') {
+} elseif ($toastMsg === '' && isset($_GET['error']) && $_GET['error'] === 'cancelfailed') {
     $toastMsg = 'Cancel failed. Please try again.';
 }
 ?>
@@ -135,7 +142,8 @@ if (isset($_GET['success']) && $_GET['success'] === 'cancelled') {
             </div>
             <div class="flex items-center gap-4">
                 <span class="text-xs font-bold text-gray-400 uppercase"><?= h($displayId) ?></span>
-                <a href="logout.php" class="text-gray-400 hover:text-black transition-colors"><i class="fa-solid fa-right-from-bracket"></i></a>
+                <a href="customer_product_list.php" class="text-gray-400 hover:text-black transition-colors" title="Products"><i class="fa-solid fa-couch text-lg"></i></a>
+                <a href="logout.php" class="text-gray-400 hover:text-black transition-colors" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></a>
             </div>
         </div>
     </header>

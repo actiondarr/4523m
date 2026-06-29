@@ -3,7 +3,12 @@ require_once __DIR__ . '/includes/auth.php';
 require_once __DIR__ . '/Connections/db.php';
 require_once __DIR__ . '/includes/functions.php';
 
-$fid = (int) ($_GET['id'] ?? 1);
+if (!isset($_GET['id']) || trim((string) $_GET['id']) === '') {
+    header('Location: customer_product_list.php');
+    exit;
+}
+
+$fid = (int) $_GET['id'];
 $stmt = mysqli_prepare($conn, "SELECT fid, fname, fdesc, fprice, fimage FROM Furnitures WHERE fid = ?");
 mysqli_stmt_bind_param($stmt, 'i', $fid);
 mysqli_stmt_execute($stmt);
@@ -18,7 +23,7 @@ if (!$product) {
 $stock = getFurnitureStock($conn, $fid);
 $img = furnitureImagePath($fid, $product['fimage']);
 $user = currentUser();
-$displayId = $user['display'] ?? '';
+$displayId = isCustomerLoggedIn() ? ($user['display'] ?? '') : '';
 $originalPrice = round((float) $product['fprice'] * 1.15, 2);
 ?>
 <!DOCTYPE html>
@@ -53,7 +58,7 @@ $originalPrice = round((float) $product['fprice'] * 1.15, 2);
             <div class="flex items-center gap-4">
                 <?php if ($displayId): ?><span class="text-xs font-bold text-gray-400 uppercase"><?= h($displayId) ?></span><?php endif; ?>
                 <button onclick="location.href='customer_order_list.php'" class="text-gray-400 hover:text-black transition-colors" title="Shopping Cart"><i class="fa-solid fa-shopping-cart text-lg"></i></button>
-                <a href="logout.php" class="text-gray-400 hover:text-black transition-colors" title="Logout"><i class="fa-solid fa-right-from-bracket"></i></a>
+                <a href="<?= isCustomerLoggedIn() ? 'logout.php' : 'login.php' ?>" class="text-gray-400 hover:text-black transition-colors" title="<?= isCustomerLoggedIn() ? 'Logout' : 'Login' ?>"><i class="fa-solid fa-right-from-bracket"></i></a>
             </div>
         </div>
     </header>
@@ -133,7 +138,13 @@ $originalPrice = round((float) $product['fprice'] * 1.15, 2);
 
         function addToCart() {
             if (!isLoggedIn) {
-                window.location.href = 'login.php';
+                const qty = parseInt(document.getElementById('orderQuantity').value) || 1;
+                const params = new URLSearchParams({
+                    pending_fid: String(productFid),
+                    pending_qty: String(qty),
+                    redirect: 'customer_order_list.php'
+                });
+                window.location.href = 'login.php?' + params.toString();
                 return;
             }
             const qty = parseInt(document.getElementById('orderQuantity').value) || 1;

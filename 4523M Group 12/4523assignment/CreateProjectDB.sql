@@ -41,8 +41,8 @@ CREATE TABLE Customers (
     PRIMARY KEY (cid)
 ) ENGINE=InnoDB;
 INSERT INTO Customers (cname, cpassword, cfirstname, clastname, cemail, ctel, caddr, company) VALUES
-('taiman', 'cust123', 'Tai Man', 'Chan', 'taiman@example.com', '23456789', 'Flat A, 12/F Sunshine Building, Mong Kok, Kowloon', 'ABC Trading Ltd.'),
-('siuming', 'cust456', 'Siu', 'Ming', 'siuming@example.com', '98765432', 'Room 8, 3/F Harbour View Court, Tsuen Wan, New Territories', NULL);
+('taiman', '$2y$10$gCN5qR0obNdo4A9VO9GLXebvVbqoPdKXoI1CX3CJiy1corkRwibpS', 'Tai Man', 'Chan', 'taiman@example.com', '23456789', 'Flat A, 12/F Sunshine Building, Mong Kok, Kowloon', 'ABC Trading Ltd.'),
+('siuming', '$2y$10$ql8Q9HruZyKYSql2M4K8Ee4Xj6fP9tR8wlszRPcGTBvflvYWMaAzm', 'Siu', 'Ming', 'siuming@example.com', '98765432', 'Room 8, 3/F Harbour View Court, Tsuen Wan, New Territories', NULL);
 
 CREATE TABLE Furnitures (
     fid INT NOT NULL AUTO_INCREMENT,
@@ -69,7 +69,7 @@ CREATE TABLE Staffs (
     PRIMARY KEY (sid)
 ) ENGINE=InnoDB;
 INSERT INTO Staffs (spassword, sname, srole, stel) VALUES
-('admin', 'Admin', 'Administrator', '12345678');
+('$2y$10$hd3y0BpKIs/uOFvXn.lY0uwOh.Rv0eRVnAdozNeA8gCjofC2I8WAW', 'Admin', 'Administrator', '12345678');
 
 CREATE TABLE Orders (
     oid INT NOT NULL AUTO_INCREMENT,

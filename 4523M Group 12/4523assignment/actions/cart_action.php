@@ -17,42 +17,10 @@ switch ($action) {
     case 'add':
         $fid = (int) ($_POST['fid'] ?? 0);
         $qty = max(1, (int) ($_POST['qty'] ?? 1));
-        $stmt = mysqli_prepare($conn, "SELECT fid, fname, fprice, fimage FROM Furnitures WHERE fid = ?");
-        mysqli_stmt_bind_param($stmt, 'i', $fid);
-        mysqli_stmt_execute($stmt);
-        $product = mysqli_fetch_assoc(mysqli_stmt_get_result($stmt));
-        mysqli_stmt_close($stmt);
-        if (!$product) {
-            echo json_encode(['success' => false, 'message' => 'Product not found']);
-            exit;
-        }
-        $stock = getFurnitureStock($conn, $fid);
-        if ($qty > $stock) {
-            echo json_encode(['success' => false, 'message' => 'Insufficient stock']);
-            exit;
-        }
-        $img = furnitureImagePath($fid, $product['fimage']);
-        $found = false;
-        foreach ($_SESSION['cart'] as &$item) {
-            if ($item['fid'] === $fid) {
-                $item['qty'] = min($stock, $item['qty'] + $qty);
-                $item['totalAmount'] = $item['qty'] * (float) $product['fprice'];
-                $found = true;
-                break;
-            }
-        }
-        unset($item);
-        if (!$found) {
-            $_SESSION['cart'][] = [
-                'fid' => $fid,
-                'fname' => $product['fname'],
-                'price' => (float) $product['fprice'],
-                'qty' => $qty,
-                'totalAmount' => $qty * (float) $product['fprice'],
-                'img' => $img,
-            ];
-        }
-        echo json_encode(['success' => true]);
+        $result = addItemToCart($conn, $fid, $qty);
+        echo json_encode($result['success']
+            ? ['success' => true]
+            : ['success' => false, 'message' => $result['message']]);
         break;
 
     case 'update':
@@ -64,7 +32,18 @@ switch ($action) {
         }
         $item = &$_SESSION['cart'][$index];
         $stock = getFurnitureStock($conn, $item['fid']);
-        $item['qty'] = max(1, min($stock, $item['qty'] + $change));
+        if ($stock <= 0) {
+            array_splice($_SESSION['cart'], $index, 1);
+            echo json_encode(['success' => true, 'removed' => true]);
+            break;
+        }
+        $newQty = max(1, min($stock, $item['qty'] + $change));
+        if ($newQty < 1) {
+            array_splice($_SESSION['cart'], $index, 1);
+            echo json_encode(['success' => true, 'removed' => true]);
+            break;
+        }
+        $item['qty'] = $newQty;
         $item['totalAmount'] = $item['qty'] * $item['price'];
         echo json_encode(['success' => true]);
         break;

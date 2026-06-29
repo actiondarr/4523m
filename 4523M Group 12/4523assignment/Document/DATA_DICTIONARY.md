@@ -165,7 +165,7 @@ Bill of materials — how much of each material is required to build one unit of
 
 | Stored Value | UI Label | Delivery Fee (HKD) | Lead Days (backend) |
 |--------------|----------|--------------------|---------------------|
-| `free` | Free Delivery (4–7 working days) | 0 | 5 |
+| `free` | Free Delivery (4–7 working days) | 0 | 4 |
 | `standard` | Standard (2–3 working days) | 30 | 3 |
 | `express` | Express (Next Working Day) | 150 | 1 |
 

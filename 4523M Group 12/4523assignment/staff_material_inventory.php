@@ -12,10 +12,14 @@ if (isset($_GET['success']) && $_GET['success'] === 'restocked') {
     $toastMsg = 'Material restocked successfully.';
 } elseif (isset($_GET['success']) && $_GET['success'] === 'inserted') {
     $toastMsg = 'New material type added successfully.';
+} elseif (isset($_GET['success']) && $_GET['success'] === 'updated') {
+    $toastMsg = 'Material updated successfully.';
 } elseif (isset($_GET['error']) && $_GET['error'] === 'restock') {
     $toastMsg = 'Restock failed. Please check your input.';
 } elseif (isset($_GET['error']) && $_GET['error'] === 'insert') {
     $toastMsg = 'Failed to add material. Please check your input.';
+} elseif (isset($_GET['error']) && $_GET['error'] === 'update') {
+    $toastMsg = 'Failed to update material. Please check your input.';
 }
 $lowThreshold = materialLowStockThreshold();
 ?>
@@ -84,7 +88,8 @@ $lowThreshold = materialLowStockThreshold();
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-3 px-4 text-center">
-                                    <button type="button" onclick="prefillRestock(<?= (int) $m['mid'] ?>)" class="text-yellow-600 font-bold text-xs hover:underline">Restock</button>
+                                    <button type="button" class="btn-edit-material text-blue-600 font-bold text-xs hover:underline mr-3" data-mid="<?= (int) $m['mid'] ?>" data-name="<?= h($m['name']) ?>" data-unit="<?= h($m['unit']) ?>">Edit</button>
+                                    <button type="button" class="btn-restock-material text-yellow-600 font-bold text-xs hover:underline" data-mid="<?= (int) $m['mid'] ?>">Restock</button>
                                 </td>
                             </tr>
                             <?php endforeach; ?>
@@ -147,6 +152,37 @@ $lowThreshold = materialLowStockThreshold();
             </div>
         </div>
     </main>
+
+    <div id="editMaterialModal" class="hidden fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h2 class="text-xl font-bold">Edit Material</h2>
+                <button type="button" onclick="closeEditMaterial()" class="text-gray-400 hover:text-gray-900"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form method="POST" action="actions/update_material.php" class="p-6 space-y-4">
+                <input type="hidden" name="mid" id="editMaterialMid">
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Material Name <span class="text-red-500">*</span></label>
+                    <input type="text" name="materialName" id="editMaterialName" class="pl-input" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Unit <span class="text-red-500">*</span></label>
+                    <select name="unit" id="editMaterialUnit" class="pl-input bg-white" required>
+                        <option value="">Select unit...</option>
+                        <option value="pcs">Piece(s)</option>
+                        <option value="meter">Meter</option>
+                        <option value="block">Block</option>
+                        <option value="kg">Kilogram (kg)</option>
+                    </select>
+                </div>
+                <div class="flex gap-4 pt-4 border-t">
+                    <button type="submit" class="flex-1 bg-pl-yellow font-bold py-3 rounded-xl">Save Changes</button>
+                    <button type="button" onclick="closeEditMaterial()" class="px-8 py-3 border rounded-xl font-bold text-gray-600">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="toast" class="<?= $toastMsg ? '' : 'hidden' ?> fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 z-[100]">
         <i class="fa-solid fa-circle-check text-green-400"></i>
         <span class="text-sm font-medium"><?= h($toastMsg) ?></span>
@@ -157,6 +193,30 @@ $lowThreshold = materialLowStockThreshold();
             document.getElementById('restockQty').focus();
             document.getElementById('restockQty').scrollIntoView({ behavior: 'smooth', block: 'center' });
         }
+
+        function openEditMaterial(mid, name, unit) {
+            document.getElementById('editMaterialMid').value = mid;
+            document.getElementById('editMaterialName').value = name;
+            document.getElementById('editMaterialUnit').value = unit;
+            document.getElementById('editMaterialModal').classList.remove('hidden');
+        }
+
+        function closeEditMaterial() {
+            document.getElementById('editMaterialModal').classList.add('hidden');
+        }
+
+        document.querySelector('main table tbody')?.addEventListener('click', (e) => {
+            const editBtn = e.target.closest('.btn-edit-material');
+            if (editBtn) {
+                openEditMaterial(editBtn.dataset.mid, editBtn.dataset.name, editBtn.dataset.unit);
+                return;
+            }
+            const restockBtn = e.target.closest('.btn-restock-material');
+            if (restockBtn) {
+                prefillRestock(restockBtn.dataset.mid);
+            }
+        });
+
         <?php if ($toastMsg): ?>
         setTimeout(() => document.getElementById('toast').classList.add('hidden'), 3000);
         <?php endif; ?>

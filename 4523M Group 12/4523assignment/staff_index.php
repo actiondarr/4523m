@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/includes/auth.php';
+require_once __DIR__ . '/Connections/db.php';
 require_once __DIR__ . '/includes/functions.php';
 
 requireStaffLogin();
 $user = currentUser();
+$stats = fetchStaffDashboardStats($conn);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -48,6 +50,41 @@ $user = currentUser();
                 <p class="text-lg text-gray-500 max-w-2xl mx-auto italic">Inventory management and sales reporting dashboard.</p>
             </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
+                <a href="staff_update_order.php" class="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase text-gray-400">Open Orders</span>
+                        <i class="fa-solid fa-inbox text-blue-500"></i>
+                    </div>
+                    <p class="text-3xl font-black text-gray-900"><?= (int) $stats['openOrders'] ?></p>
+                    <p class="text-xs text-gray-400 mt-1">Awaiting staff review</p>
+                </a>
+                <a href="staff_material_inventory.php" class="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase text-gray-400">Low Stock Materials</span>
+                        <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                    </div>
+                    <p class="text-3xl font-black text-gray-900"><?= (int) $stats['lowStockMaterials'] ?></p>
+                    <p class="text-xs text-gray-400 mt-1">Below threshold</p>
+                </a>
+                <a href="staff_update_order.php" class="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase text-gray-400">Today's Orders</span>
+                        <i class="fa-solid fa-calendar-day text-green-500"></i>
+                    </div>
+                    <p class="text-3xl font-black text-gray-900"><?= (int) $stats['todayOrders'] ?></p>
+                    <p class="text-xs text-gray-400 mt-1">Placed today</p>
+                </a>
+                <a href="staff_update_order.php" class="bg-white rounded-2xl border border-gray-100 p-6 shadow-sm hover:shadow-md transition-all">
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-xs font-bold uppercase text-gray-400">Pending Delivery</span>
+                        <i class="fa-solid fa-truck text-yellow-500"></i>
+                    </div>
+                    <p class="text-3xl font-black text-gray-900"><?= (int) $stats['pendingDelivery'] ?></p>
+                    <p class="text-xs text-gray-400 mt-1">Approved, not delivered</p>
+                </a>
+            </div>
+
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 <!-- Furniture Inventory -->
                 <a href="staff_furniture_inventory.php" class="group bg-white p-8 rounded-3xl shadow-sm border border-gray-100 hover:shadow-2xl transition-all transform hover:-translate-y-2">
@@ -55,7 +92,7 @@ $user = currentUser();
                         <i class="fa-solid fa-couch text-2xl text-yellow-500"></i>
                     </div>
                     <h2 class="text-xl font-bold mb-2">Furniture Inventory</h2>
-                    <p class="text-sm text-gray-400">View product stock and add new furniture.</p>
+                    <p class="text-sm text-gray-400">View stock, edit products, and add new furniture.</p>
                 </a>
 
                 <!-- Material Inventory -->

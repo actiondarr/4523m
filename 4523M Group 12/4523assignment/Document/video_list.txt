@@ -1,0 +1,108 @@
+ITP4523M Premium Living — Demo Video List
+Group 12 | Copy this list into your Word submission document
+
+================================================================================
+CORE FEATURES (Phase 2 Requirements)
+================================================================================
+
+1. Customer Login
+   Demo: Login as customer (taiman / cust123), show redirect to product list.
+
+2. Customer Registration
+   Demo: Register a new customer account with shipping details; show auto-login.
+
+3. Customer Product List
+   Demo: Browse furniture collection, filter by category, sort by price/name/stock.
+
+4. Customer Make Order (Add to Cart)
+   Demo: Select a product, choose quantity, add to cart.
+
+5. Customer Order List / Cart
+   Demo: View cart items, update quantities, proceed to checkout.
+
+6. Customer Checkout
+   Demo: Select delivery option, enter shipping info, choose payment, complete order.
+
+7. Customer Profile
+   Demo: Update contact number, address, and password.
+
+8. Staff Login
+   Demo: Login as staff (Admin / admin), show redirect to staff portal.
+
+9. Staff Furniture Inventory
+   Demo: View product stock table, search furniture, add new furniture with BOM.
+
+10. Staff Material Inventory
+    Demo: View material stock, restock materials, add new material type.
+
+11. Staff Update Order
+    Demo: Review open orders, approve/reject, set delivery date, mark delivered.
+
+12. Staff Generate Report
+    Demo: Select date range, view sales summary, charts, and export report.
+
+13. Staff Delete Furniture
+    Demo: Remove a discontinued product from the catalog.
+
+14. About Us Page
+    Demo: Navigate to About Us from customer portal.
+
+15. Logout
+    Demo: Log out from customer and staff sessions.
+
+================================================================================
+EXTRA FEATURES (Implemented Enhancements)
+================================================================================
+
+16. Unified Delivery Lead Days (4 / 2 / 1)
+    Demo: On checkout, switch delivery options and show expected delivery date
+    updates (Free = 4 days, Standard = 2 days, Express = 1 day).
+
+17. Password Hashing
+    Demo: Login with demo credentials (hashed in database); register new user
+    and confirm password is stored securely; optional legacy plain-text migration
+    on login for existing databases.
+
+18. Shared Client-Side Validation (PLValidation in main.js)
+    Demo: On register, profile, and checkout forms, submit invalid email/phone
+    and show inline field errors before server submission.
+
+19. Staff KPI Dashboard
+    Demo: On staff home page, show four KPI cards — Open Orders, Low Stock
+    Materials, Today's Orders, Pending Delivery — with clickable links.
+
+20. Customer Product Search
+    Demo: On product list page, type in search box to filter by name, FURN
+    code, or description in real time.
+
+21. Staff Update Furniture
+    Demo: Open Update Furniture page, edit name/description/price, optionally
+    replace image, update BOM material rows, save changes.
+
+22. Staff Update Material Metadata
+    Demo: On material inventory, click Edit on a material row, change name
+    and unit, save changes.
+
+23. Order Receipt Page
+    Demo: Complete checkout; redirect to order success/receipt page; show
+    full order summary; click Print Receipt (browser print dialog).
+
+================================================================================
+SUGGESTED RECORDING ORDER FOR SUBMISSION
+================================================================================
+
+Part A — Customer Flow (Videos 1–7, 16–18, 20, 23)
+Part B — Staff Flow (Videos 8–13, 19–22)
+Part C — General (Videos 14–15)
+
+Total demo videos recommended: 23
+
+================================================================================
+SAMPLE CREDENTIALS
+================================================================================
+
+Customer:  taiman / cust123
+Customer:  siuming / cust456
+Staff:     Admin / admin
+
+================================================================================

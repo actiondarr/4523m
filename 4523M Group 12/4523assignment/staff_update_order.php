@@ -5,9 +5,9 @@ require_once __DIR__ . '/includes/functions.php';
 
 requireStaffLogin();
 
-$sql = "SELECT o.oid, o.odate, o.ototalamount, o.odeliverydate, o.odeliveraddress, o.ostatus,
+$sql = "SELECT o.oid, o.odate, o.ototalamount, o.odeliverydate, o.oexpecteddeliverydate, o.odeliveraddress, o.ostatus,
                ofu.fid, ofu.oqty, f.fname, f.fprice, f.fimage,
-               c.cname, c.ctel
+               c.cname, c.cfirstname, c.clastname, c.ctel
         FROM Orders o
         INNER JOIN OrderFurnitures ofu ON o.oid = ofu.oid
         INNER JOIN Furnitures f ON ofu.fid = f.fid
@@ -15,7 +15,7 @@ $sql = "SELECT o.oid, o.odate, o.ototalamount, o.odeliverydate, o.odeliveraddres
         ORDER BY o.oid DESC";
 $result = mysqli_query($conn, $sql);
 
-$orders = [];
+$ordersGrouped = [];
 while ($row = mysqli_fetch_assoc($result)) {
     $oid = (int) $row['oid'];
     $fid = (int) $row['fid'];
@@ -26,32 +26,41 @@ while ($row = mysqli_fetch_assoc($result)) {
         $row['oexpecteddeliverydate'] ?? null,
         $row['odeliverydate'] ?? null
     );
-    $orders[] = [
-        'id' => $oid,
-        'orderCode' => formatOrderCode($oid),
+
+    if (!isset($ordersGrouped[$oid])) {
+        $ordersGrouped[$oid] = [
+            'id' => $oid,
+            'orderCode' => formatOrderCode($oid),
+            'orderDate' => date('Y-m-d', strtotime($row['odate'])),
+            'deliveryAddress' => $row['odeliveraddress'],
+            'deliveryDateLabel' => $deliveryDisplay['deliveryDateLabel'],
+            'deliveryDateValue' => $deliveryDisplay['deliveryDateValue'],
+            'customerContactName' => formatCustomerContactName(
+                $row['cfirstname'] ?? null,
+                $row['clastname'] ?? null,
+                $row['cname'] ?? null
+            ),
+            'customerContactTel' => $row['ctel'],
+            'orderTotal' => (float) $row['ototalamount'],
+            'totalAmount' => (float) $row['ototalamount'],
+            'status' => orderStatusLabel($statusCode),
+            'items' => [],
+        ];
+    }
+
+    $ordersGrouped[$oid]['items'][] = [
         'fid' => $fid,
         'furnitureCode' => formatFurnitureCode($fid),
-        'orderDate' => date('Y-m-d', strtotime($row['odate'])),
-        'deliveryAddress' => $row['odeliveraddress'],
-        'deliveryDateLabel' => $deliveryDisplay['deliveryDateLabel'],
-        'deliveryDateValue' => $deliveryDisplay['deliveryDateValue'],
-        'customerContactName' => formatCustomerContactName(
-            $row['cfirstname'] ?? null,
-            $row['clastname'] ?? null,
-            $row['cname'] ?? null
-        ),
-        'customerContactTel' => $row['ctel'],
         'furniture' => $row['fname'],
         'image' => furnitureImagePath($fid, $row['fimage']),
         'qty' => $oqty,
         'lineAmount' => (float) $row['fprice'] * $oqty,
-        'orderTotal' => (float) $row['ototalamount'],
-        'totalAmount' => (float) $row['ototalamount'],
-        'status' => orderStatusLabel($statusCode),
         'materials' => getMaterialUsageSummary($conn, $fid, $oqty),
         'materialDetails' => fetchOrderMaterialDetails($conn, $fid, $oqty),
     ];
 }
+
+$orders = array_values($ordersGrouped);
 
 $user = currentUser();
 ?>
@@ -133,7 +142,6 @@ $user = currentUser();
             <h3 class="text-xl font-bold mb-4">Update Order <span id="modalOrderId"></span></h3>
             <div id="modalDetails" class="text-sm text-gray-600 mb-6 bg-gray-50 p-4 rounded-xl"></div>
             <div class="space-y-4">
-                <div><label class="block text-sm font-semibold mb-2">Order Quantity</label><input type="number" id="modalQuantity" class="pl-input" min="1"></div>
                 <div><label class="block text-sm font-semibold mb-2">Order Status</label>
                     <select id="modalStatus" class="status-select pl-input bg-white">
                         <option value="Open">Open</option><option value="Approved">Approved</option>
@@ -163,34 +171,75 @@ $user = currentUser();
             return text.length > maxLen ? text.slice(0, maxLen) + '…' : text;
         }
 
+        function renderFurnitureCell(items) {
+            return items.map(item => `
+                <div class="flex items-center gap-2 py-1">
+                    <img src="${item.image}" class="w-10 h-10 rounded object-cover shrink-0" alt="">
+                    <div>
+                        <span class="text-xs text-gray-400">${item.furnitureCode}</span><br>
+                        <span class="font-medium">${item.furniture}</span>
+                    </div>
+                </div>`).join('');
+        }
+
+        function isQtyLocked(status) {
+            return status === 'Rejected' || status === 'Delivered';
+        }
+
+        function renderQtyCell(items, orderId, status) {
+            const locked = isQtyLocked(status);
+            return items.map(item => `
+                <div class="py-1 flex justify-center">
+                    <input type="number" value="${item.qty}" min="1"
+                        class="pl-input w-16 text-center ${locked ? 'bg-gray-100 cursor-not-allowed' : ''}"
+                        ${locked ? 'disabled' : ''}
+                        onchange="updateQuantity(${orderId}, ${item.fid}, this.value, '${status}')">
+                </div>`).join('');
+        }
+
+        function renderMaterialsCell(items) {
+            return items.map(item => `
+                <div class="py-1 border-b border-gray-100 last:border-0">
+                    <span class="text-gray-400">${item.furnitureCode}:</span>
+                    ${truncateText(item.materials, 50)}
+                </div>`).join('');
+        }
+
         function renderOrders(list) {
             const tbody = document.getElementById('ordersTableBody');
             const empty = document.getElementById('emptyState');
             if (!list.length) { tbody.innerHTML = ''; empty.classList.remove('hidden'); return; }
             empty.classList.add('hidden');
             tbody.innerHTML = list.map(o => `
-                <tr class="hover:bg-gray-50">
+                <tr class="hover:bg-gray-50 align-top">
                     <td class="py-3 px-4 font-medium">${o.orderCode}</td>
                     <td class="py-3 px-4 text-gray-500">${o.orderDate}</td>
                     <td class="py-3 px-4">${o.customerContactName}<br><span class="text-xs text-gray-400">${o.customerContactTel}</span></td>
-                    <td class="py-3 px-4"><div class="flex items-center gap-2"><img src="${o.image}" class="w-10 h-10 rounded object-cover shrink-0" alt=""><div><span class="text-xs text-gray-400">${o.furnitureCode}</span><br>${o.furniture}</div></div></td>
-                    <td class="py-3 px-4 text-center"><input type="number" value="${o.qty}" min="1" class="pl-input w-16 text-center mx-auto" onchange="updateQuantity(${o.id}, ${o.fid}, this.value)"></td>
+                    <td class="py-3 px-4 min-w-[12rem]">${renderFurnitureCell(o.items)}</td>
+                    <td class="py-3 px-4 text-center">${renderQtyCell(o.items, o.id, o.status)}</td>
                     <td class="py-3 px-4 text-right font-medium">HK$${o.totalAmount.toLocaleString()}</td>
                     <td class="py-3 px-4 text-xs max-w-[10rem]"><span class="text-gray-400">${o.deliveryDateLabel.replace(':','')}</span> ${o.deliveryDateValue || '—'}<br><span class="text-gray-500">${truncateText(o.deliveryAddress, 40)}</span></td>
-                    <td class="py-3 px-4"><select class="status-select pl-input text-sm ${getStatusClass(o.status)}" onchange="updateStatus(${o.id}, ${o.fid}, ${o.qty}, this.value)">
+                    <td class="py-3 px-4"><select class="status-select pl-input text-sm ${getStatusClass(o.status)}" onchange="updateOrderStatus(${o.id}, this.value)">
                         ${['Open','Approved','Rejected','Delivered'].map(s => `<option value="${s}" ${o.status===s?'selected':''}>${s}</option>`).join('')}
                     </select></td>
-                    <td class="py-3 px-4 text-xs text-gray-500 max-w-xs">${truncateText(o.materials, 60)}</td>
-                    <td class="py-3 px-4 text-center"><button onclick="openUpdateModal(${o.id}, ${o.fid})" class="text-yellow-500" title="View all details"><i class="fa-solid fa-pen-to-square"></i></button></td>
+                    <td class="py-3 px-4 text-xs text-gray-500 max-w-xs">${renderMaterialsCell(o.items)}</td>
+                    <td class="py-3 px-4 text-center"><button onclick="openUpdateModal(${o.id})" class="text-yellow-500" title="View all details"><i class="fa-solid fa-pen-to-square"></i></button></td>
                 </tr>`).join('');
             document.getElementById('showingCount').textContent = list.length;
+        }
+
+        function orderMatchesSearch(order, search) {
+            if (!search) return true;
+            if (order.orderCode.toLowerCase().includes(search)) return true;
+            if (order.customerContactName.toLowerCase().includes(search)) return true;
+            return order.items.some(item => item.furniture.toLowerCase().includes(search) || item.furnitureCode.toLowerCase().includes(search));
         }
 
         function filterOrders() {
             const search = document.getElementById('searchOrder').value.toLowerCase();
             const status = document.getElementById('filterStatus').value;
             renderOrders(orders.filter(o =>
-                (o.orderCode.toLowerCase().includes(search) || o.customerContactName.toLowerCase().includes(search) || o.furniture.toLowerCase().includes(search)) &&
+                orderMatchesSearch(o, search) &&
                 (!status || o.status === status)
             ));
         }
@@ -199,8 +248,28 @@ $user = currentUser();
             return fetch('actions/update_order.php', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) })
                 .then(r => r.json()).then(d => { if (d.success) { showSuccessToast(); setTimeout(() => location.reload(), 800); } else alert(d.message || 'Update failed'); });
         }
-        function updateQuantity(id, fid, qty) { const o = orders.find(x => x.id === id && x.fid === fid); if (o) postUpdate({ oid:id, fid, qty: parseInt(qty), status: o.status }); }
-        function updateStatus(id, fid, qty, status) { postUpdate({ oid:id, fid, qty, status }); }
+        function getOrderById(id) {
+            return orders.find(x => x.id === id);
+        }
+        function buildUpdatePayload(orderId, status, lineItems) {
+            return {
+                oid: orderId,
+                status,
+                lines: lineItems.map(item => ({ fid: item.fid, qty: item.qty }))
+            };
+        }
+        function updateQuantity(id, fid, qty, status) {
+            if (isQtyLocked(status)) {
+                alert('Cannot change quantity for Rejected or Delivered orders.');
+                return;
+            }
+            postUpdate(buildUpdatePayload(id, status, [{ fid, qty: parseInt(qty, 10) }]));
+        }
+        function updateOrderStatus(id, status) {
+            const order = getOrderById(id);
+            if (!order || !order.items.length) return;
+            postUpdate(buildUpdatePayload(id, status, order.items));
+        }
 
         function renderDetailRow(label, value) {
             return `<div class="flex justify-between gap-4 py-1 border-b border-gray-100 last:border-0"><span class="text-gray-400 shrink-0">${label}</span><span class="font-medium text-right">${value || '—'}</span></div>`;
@@ -232,21 +301,37 @@ $user = currentUser();
             </div>`;
         }
 
-        function openUpdateModal(id, fid) {
-            currentEditingOrder = orders.find(o => o.id === id && o.fid === fid);
+        function openUpdateModal(id) {
+            currentEditingOrder = getOrderById(id);
             if (!currentEditingOrder) return;
             const o = currentEditingOrder;
             document.getElementById('modalOrderId').textContent = o.orderCode;
-            document.getElementById('modalQuantity').value = o.qty;
             document.getElementById('modalStatus').value = o.status;
+
+            const qtyLocked = isQtyLocked(o.status);
+
+            const itemBlocks = o.items.map((item, index) => `
+                <div class="border border-gray-200 rounded-xl p-4 mb-4 last:mb-0">
+                    <p class="font-semibold text-gray-800 mb-3">Line Item ${index + 1}</p>
+                    <div class="space-y-0 mb-4">
+                        ${renderDetailRow('Furniture ID', item.furnitureCode)}
+                        ${renderDetailRow('Furniture Image', `<img src="${item.image}" class="w-12 h-12 rounded object-cover inline-block" alt="">`)}
+                        ${renderDetailRow('Furniture Name', item.furniture)}
+                        ${renderDetailRow('Line Amount', 'HK$' + item.lineAmount.toLocaleString())}
+                    </div>
+                    <p class="font-semibold text-gray-800 mb-1">Material Details</p>
+                    ${renderMaterialTable(item.materialDetails)}
+                    <div class="mt-4">
+                        <label class="block text-sm font-semibold mb-2">Quantity (${item.furnitureCode})</label>
+                        <input type="number" class="pl-input modal-line-qty ${qtyLocked ? 'bg-gray-100 cursor-not-allowed' : ''}" data-fid="${item.fid}" value="${item.qty}" min="1" ${qtyLocked ? 'disabled' : ''}>
+                    </div>
+                </div>`).join('');
+
             document.getElementById('modalDetails').innerHTML = `
                 <p class="font-semibold text-gray-800 mb-3">Order Information</p>
                 <div class="space-y-0 mb-4">
                     ${renderDetailRow('Order ID', o.orderCode)}
                     ${renderDetailRow('Order Date', o.orderDate)}
-                    ${renderDetailRow('Furniture ID', o.furnitureCode)}
-                    ${renderDetailRow('Furniture Image', `<img src="${o.image}" class="w-12 h-12 rounded object-cover inline-block" alt="">`)}
-                    ${renderDetailRow('Order Quantity', o.qty)}
                     ${renderDetailRow('Total Order Amount', 'HK$' + o.totalAmount.toLocaleString())}
                     ${renderDetailRow('Customer Contact Name', o.customerContactName)}
                     ${renderDetailRow('Customer Contact Number', o.customerContactTel)}
@@ -254,15 +339,37 @@ $user = currentUser();
                     ${renderDetailRow(o.deliveryDateLabel.replace(':',''), o.deliveryDateValue)}
                     ${renderDetailRow('Order Status', o.status)}
                 </div>
-                <p class="font-semibold text-gray-800 mb-1">Material Details</p>
-                ${renderMaterialTable(o.materialDetails)}`;
+                ${itemBlocks}`;
+
             document.getElementById('updateModal').classList.remove('hidden');
         }
-        function closeUpdateModal() { document.getElementById('updateModal').classList.add('hidden'); currentEditingOrder = null; }
-        function saveOrderUpdate() {
+        function closeUpdateModal() {
+            document.getElementById('updateModal').classList.add('hidden');
+            currentEditingOrder = null;
+        }
+        async function saveOrderUpdate() {
             if (!currentEditingOrder) return;
-            postUpdate({ oid: currentEditingOrder.id, fid: currentEditingOrder.fid, qty: parseInt(document.getElementById('modalQuantity').value), status: document.getElementById('modalStatus').value });
+            const status = document.getElementById('modalStatus').value;
+            const lines = [];
+            document.querySelectorAll('.modal-line-qty').forEach(input => {
+                lines.push({
+                    fid: parseInt(input.dataset.fid, 10),
+                    qty: parseInt(input.value, 10)
+                });
+            });
+            const response = await fetch('actions/update_order.php', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(buildUpdatePayload(currentEditingOrder.id, status, lines))
+            });
+            const data = await response.json();
+            if (!data.success) {
+                alert(data.message || 'Update failed');
+                return;
+            }
             closeUpdateModal();
+            showSuccessToast();
+            setTimeout(() => location.reload(), 800);
         }
         function showSuccessToast() {
             const t = document.getElementById('successToast'); t.classList.remove('hidden');

@@ -7,8 +7,8 @@ requireCustomerLogin();
 initCart();
 
 $cid = (int) $_SESSION['user']['cid'];
-$orderSuccess = false;
 $error = '';
+$deliveryLeadDays = deliveryLeadDaysMap();
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (empty($_SESSION['cart'])) {
@@ -24,6 +24,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email = trim($_POST['email'] ?? '');
         $phone = trim($_POST['phone'] ?? '');
 
+        $validationError = validateCheckoutInput([
+            'firstName' => $firstName,
+            'lastName' => $lastName,
+            'email' => $email,
+            'phone' => $phone,
+            'block' => $block,
+            'district' => $district,
+            'delivery' => $_POST['delivery'] ?? 'free',
+            'payment' => $_POST['payment'] ?? 'bank',
+        ]);
+        if ($validationError) {
+            $error = $validationError;
+        }
+
+        if (!$error) {
         $subtotal = 0;
         foreach ($_SESSION['cart'] as $item) {
             $subtotal += $item['totalAmount'];
@@ -34,20 +49,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         if (!$error) {
-            foreach ($_SESSION['cart'] as $item) {
-                if (!decreaseMaterialsForOrder($conn, $item['fid'], $item['qty'])) {
-                    $error = 'Insufficient materials for ' . h($item['fname']);
-                    break;
-                }
-            }
-        }
-
-        if (!$error) {
             $paymentOption = $_POST['payment'] ?? 'bank';
             $total = calcOrderTotal($subtotal, $deliveryOption, $paymentOption);
 
             mysqli_begin_transaction($conn);
             try {
+                foreach ($_SESSION['cart'] as $item) {
+                    if (!decreaseMaterialsForOrder($conn, $item['fid'], $item['qty'])) {
+                        throw new RuntimeException('Insufficient materials for ' . $item['fname']);
+                    }
+                }
+
                 $stmt = mysqli_prepare($conn,
                     "INSERT INTO Orders (ototalamount, cid, oexpecteddeliverydate, odeliveraddress, odeliveryoption, opaymentmethod, ostatus) VALUES (?, ?, ?, ?, ?, ?, 1)");
                 mysqli_stmt_bind_param($stmt, 'idssss', $total, $cid, $deliveryDate, $address, $deliveryOption, $paymentOption);
@@ -71,11 +83,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
                 mysqli_commit($conn);
                 $_SESSION['cart'] = [];
-                $orderSuccess = true;
+                header('Location: customer_order_success.php?oid=' . $oid);
+                exit;
             } catch (Exception $e) {
                 mysqli_rollback($conn);
-                $error = 'Order failed. Please try again.';
+                $error = str_contains($e->getMessage(), 'Insufficient materials')
+                    ? 'Insufficient materials. Please try again.'
+                    : 'Order failed. Please try again.';
             }
+        }
         }
     }
 }
@@ -117,14 +133,14 @@ $defaultAddress = trim(($shipping['block'] ?? '') . ', ' . ($shipping['district'
             </div>
         </div>
     </header>
-    <?php if (empty($cart) && !$orderSuccess): ?>
+    <?php if (empty($cart)): ?>
     <main class="max-w-5xl mx-auto px-4 py-20 text-center">
         <p class="text-gray-500 mb-4">Your cart is empty.</p>
         <a href="customer_product_list.php" class="text-yellow-600 font-bold">Browse Products</a>
     </main>
     <?php else: ?>
     <main class="max-w-5xl mx-auto px-4 py-10">
-        <form method="POST" action="customer_checkout.php" id="checkoutForm" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden" onsubmit="return true;">
+        <form method="POST" action="customer_checkout.php" id="checkoutForm" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
             <div class="p-8 border-b border-gray-100">
                 <h2 class="text-lg font-bold text-gray-900 mb-6 flex items-center gap-2"><span class="w-6 h-6 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center text-sm">1</span> Delivery Options</h2>
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -150,7 +166,6 @@ $defaultAddress = trim(($shipping['block'] ?? '') . ', ' . ($shipping['district'
                     <div><label class="block text-xs font-bold text-gray-600 mb-1">Phone Number *</label><input type="tel" name="phone" required class="pl-input bg-white" value="<?= h($shipping['phone']) ?>"></div>
                     <div><label class="block text-xs font-bold text-gray-600 mb-1">Block / Floor / Flat *</label><input type="text" name="block" required class="pl-input bg-white" value="<?= h($shipping['block']) ?>" oninput="updateSummary()"></div>
                     <div><label class="block text-xs font-bold text-gray-600 mb-1">District / Street / Building *</label><input type="text" name="district" required class="pl-input bg-white" value="<?= h($shipping['district']) ?>" oninput="updateSummary()"></div>
-                    <div class="md:col-span-2"><label class="block text-xs font-bold text-gray-600 mb-1">Order Remarks (Optional)</label><textarea name="remarks" class="pl-input bg-white" rows="2"></textarea></div>
                 </div>
             </div>
             <div class="p-8 border-b border-gray-100">
@@ -167,7 +182,7 @@ $defaultAddress = trim(($shipping['block'] ?? '') . ', ' . ($shipping['district'
                     <div class="flex justify-between"><span class="text-gray-500">Customer Code:</span><span class="font-medium"><?= h(formatCustomerCode($cid)) ?></span></div>
                     <div class="flex justify-between"><span class="text-gray-500">Order Date:</span><span class="font-medium"><?= h($orderDate) ?></span></div>
                     <div class="flex justify-between gap-4"><span class="text-gray-500 shrink-0">Delivery Address:</span><span class="font-medium text-right" id="sumDeliveryAddress"><?= h($defaultAddress) ?></span></div>
-                    <div class="flex justify-between"><span class="text-gray-500">Expected Delivery Date:</span><span class="font-medium" id="sumDeliveryDate"><?= h(date('Y-m-d', strtotime('+4 days'))) ?></span></div>
+                    <div class="flex justify-between"><span class="text-gray-500">Expected Delivery Date:</span><span class="font-medium" id="sumDeliveryDate"><?= h(date('Y-m-d', strtotime('+' . calcDeliveryDays('free') . ' days'))) ?></span></div>
                     <?php foreach ($cart as $item): ?>
                     <div class="flex justify-between border-t border-gray-50 pt-2"><span><?= h($item['fname']) ?> x<?= (int) $item['qty'] ?></span><span>HK$<?= number_format($item['totalAmount'], 0) ?></span></div>
                     <?php endforeach; ?>
@@ -184,26 +199,15 @@ $defaultAddress = trim(($shipping['block'] ?? '') . ', ' . ($shipping['district'
         </form>
     </main>
     <?php endif; ?>
-    <div id="successOverlay" class="<?= $orderSuccess ? '' : 'hidden' ?> fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
-        <div class="bg-white rounded-3xl p-10 max-w-sm w-full text-center shadow-2xl">
-            <div class="w-20 h-20 bg-green-50 text-green-500 rounded-full flex items-center justify-center mx-auto mb-6"><i class="fa-solid fa-check text-4xl"></i></div>
-            <h3 class="text-2xl font-bold text-gray-900 mb-2">Order Confirmed!</h3>
-            <p class="text-sm text-gray-500 mb-8">Thank you! Your order has been placed successfully.</p>
-            <button onclick="window.location.href='customer_order_list.php'" class="w-full bg-pl-yellow text-gray-900 font-bold py-3.5 rounded-xl hover:shadow-md transition-all shadow-sm">View My Orders</button>
-        </div>
-    </div>
+    <?php if (!empty($cart)): ?>
+    <script src="main.js"></script>
     <script>
         const cartTotal = <?= (float) $cartTotal ?>;
         const orderDate = <?= json_encode($orderDate) ?>;
-
-        function calcDeliveryMinDays(option) {
-            if (option === 'express') return 1;
-            if (option === 'standard') return 2;
-            return 4;
-        }
+        const deliveryLeadDays = <?= json_encode($deliveryLeadDays) ?>;
 
         function calcDeliveryDate(option) {
-            const days = calcDeliveryMinDays(option);
+            const days = deliveryLeadDays[option] ?? deliveryLeadDays.free;
             const date = new Date(orderDate + 'T00:00:00');
             date.setDate(date.getDate() + days);
             return date.toISOString().split('T')[0];
@@ -238,6 +242,42 @@ $defaultAddress = trim(($shipping['block'] ?? '') . ', ' . ($shipping['district'
             updateDeliveryDateMin(deliveryOption);
         }
         updateSummary();
+
+        document.getElementById('checkoutForm').addEventListener('submit', function (e) {
+            const form = this;
+            form.querySelectorAll('.field-error').forEach(el => el.remove());
+            form.querySelectorAll('.border-red-400').forEach(el => el.classList.remove('border-red-400'));
+
+            let valid = true;
+            ['lastName', 'firstName', 'block', 'district'].forEach(name => {
+                const input = form.querySelector('[name="' + name + '"]');
+                if (input && !PLValidation.validateRequired(input.value)) {
+                    PLValidation.showFieldError(input, 'This field is required.');
+                    valid = false;
+                }
+            });
+
+            const email = form.querySelector('[name="email"]');
+            if (!PLValidation.validateRequired(email.value)) {
+                PLValidation.showFieldError(email, 'Email is required.');
+                valid = false;
+            } else if (!PLValidation.isValidEmail(email.value)) {
+                PLValidation.showFieldError(email, 'Please enter a valid email address.');
+                valid = false;
+            }
+
+            const phone = form.querySelector('[name="phone"]');
+            if (!PLValidation.validateRequired(phone.value)) {
+                PLValidation.showFieldError(phone, 'Phone number is required.');
+                valid = false;
+            } else if (!PLValidation.isValidHKPhone(phone.value)) {
+                PLValidation.showFieldError(phone, 'Phone must be 8 digits (HK).');
+                valid = false;
+            }
+
+            if (!valid) e.preventDefault();
+        });
     </script>
+    <?php endif; ?>
 </body>
 </html>

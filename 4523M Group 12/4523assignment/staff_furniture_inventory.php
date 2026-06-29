@@ -9,12 +9,26 @@ $furnitureOverview = fetchFurnitureStockOverview($conn);
 $materials = fetchAllMaterials($conn);
 $user = currentUser();
 
+$editItems = [];
+foreach ($furnitureOverview as $f) {
+    $detail = fetchFurnitureForEdit($conn, (int) $f['fid']);
+    if ($detail) {
+        $editItems[] = $detail;
+    }
+}
+
 $toastMsg = '';
+$toastSuccess = false;
 $showSuccessModal = false;
 if (isset($_GET['success']) && $_GET['success'] === 'inserted') {
     $showSuccessModal = true;
+} elseif (isset($_GET['success']) && $_GET['success'] === 'updated') {
+    $toastMsg = 'Furniture updated successfully.';
+    $toastSuccess = true;
 } elseif (isset($_GET['error']) && $_GET['error'] === 'insert') {
     $toastMsg = 'Failed to add furniture. Please fill in all required fields.';
+} elseif (isset($_GET['error']) && $_GET['error'] === 'update') {
+    $toastMsg = 'Failed to update furniture. Please check your input.';
 }
 ?>
 <!DOCTYPE html>
@@ -41,7 +55,7 @@ if (isset($_GET['success']) && $_GET['success'] === 'inserted') {
     <main class="max-w-7xl mx-auto px-4 py-10">
         <div class="mb-8">
             <h1 class="text-3xl font-black text-gray-900">Furniture Inventory</h1>
-            <p class="text-sm text-gray-400 mt-2">View product stock and add new furniture.</p>
+            <p class="text-sm text-gray-400 mt-2">View stock, edit products, and add new furniture.</p>
         </div>
 
         <div class="bg-blue-50 border border-blue-100 rounded-2xl p-4 mb-8 flex items-start gap-3">
@@ -72,11 +86,12 @@ if (isset($_GET['success']) && $_GET['success'] === 'inserted') {
                             <th class="text-center py-3 px-4 text-xs font-bold text-gray-500 uppercase">Available Units</th>
                             <th class="text-right py-3 px-4 text-xs font-bold text-gray-500 uppercase">Price (HK$)</th>
                             <th class="text-left py-3 px-4 text-xs font-bold text-gray-500 uppercase">Material Recipe (per unit)</th>
+                            <th class="text-center py-3 px-4 text-xs font-bold text-gray-500 uppercase">Actions</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y">
                         <?php if (empty($furnitureOverview)): ?>
-                        <tr><td colspan="5" class="py-8 text-center text-gray-400">No furniture in catalog.</td></tr>
+                        <tr><td colspan="6" class="py-8 text-center text-gray-400">No furniture in catalog.</td></tr>
                         <?php else: ?>
                         <?php foreach ($furnitureOverview as $f): ?>
                         <tr class="furniture-row hover:bg-gray-50 align-top" id="furniture-row-<?= (int) $f['fid'] ?>" data-fid="<?= (int) $f['fid'] ?>" data-code="<?= h(strtolower($f['code'])) ?>" data-name="<?= h(strtolower($f['name'])) ?>">
@@ -96,6 +111,9 @@ if (isset($_GET['success']) && $_GET['success'] === 'inserted') {
                                     <?php endforeach; ?>
                                 </ul>
                                 <?php endif; ?>
+                            </td>
+                            <td class="py-3 px-4 text-center">
+                                <button type="button" onclick="openEditModal(<?= (int) $f['fid'] ?>)" class="text-yellow-600 font-bold text-xs hover:underline">Edit</button>
                             </td>
                         </tr>
                         <?php endforeach; ?>
@@ -153,8 +171,47 @@ if (isset($_GET['success']) && $_GET['success'] === 'inserted') {
         </div>
     </main>
 
+    <div id="editModal" class="hidden fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-2xl my-8">
+            <div class="p-6 border-b flex justify-between items-center">
+                <h2 class="text-xl font-bold">Edit Furniture</h2>
+                <button type="button" onclick="closeEditModal()" class="text-gray-400 hover:text-gray-900"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <form method="POST" action="actions/update_furniture.php" enctype="multipart/form-data" class="p-6 space-y-4">
+                <input type="hidden" name="fid" id="editFid">
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Furniture Name <span class="text-red-500">*</span></label>
+                    <input type="text" name="furnitureName" id="editName" class="pl-input" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Description <span class="text-red-500">*</span></label>
+                    <textarea name="description" id="editDesc" rows="3" class="pl-input" required></textarea>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Price (HK$) <span class="text-red-500">*</span></label>
+                    <input type="number" name="price" id="editPrice" step="0.01" min="0" class="pl-input" required>
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Current Image</label>
+                    <img id="editImagePreview" src="" alt="Current" class="max-w-xs rounded-xl border mb-2">
+                    <label class="block text-sm font-semibold mb-2">Replace Image (optional)</label>
+                    <input type="file" name="image" accept="image/*" class="pl-input">
+                </div>
+                <div>
+                    <label class="block text-sm font-semibold mb-2">Materials (BOM) <span class="text-red-500">*</span></label>
+                    <div id="editMaterialRows" class="space-y-3"></div>
+                    <button type="button" onclick="addEditMaterialRow()" class="mt-3 text-sm text-yellow-600 font-bold"><i class="fa-solid fa-plus"></i> Add Material</button>
+                </div>
+                <div class="flex gap-4 pt-4 border-t">
+                    <button type="submit" class="flex-1 bg-pl-yellow text-gray-900 font-bold py-3 rounded-xl">Save Changes</button>
+                    <button type="button" onclick="closeEditModal()" class="px-8 py-3 border rounded-xl font-bold text-gray-600">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div id="toast" class="<?= $toastMsg ? '' : 'hidden' ?> fixed bottom-10 left-1/2 -translate-x-1/2 bg-gray-900 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-3 z-[100]">
-        <i class="fa-solid fa-circle-exclamation text-amber-400"></i>
+        <i class="fa-solid <?= $toastSuccess ? 'fa-circle-check text-green-400' : 'fa-circle-exclamation text-amber-400' ?>"></i>
         <span class="text-sm font-medium"><?= h($toastMsg) ?></span>
     </div>
 
@@ -177,6 +234,7 @@ if (isset($_GET['success']) && $_GET['success'] === 'inserted') {
             'name' => $f['name'],
             'label' => $f['code'] . ' — ' . $f['name'],
         ], $furnitureOverview)) ?>;
+        const furnitureData = <?= json_encode($editItems) ?>;
         const materialOptions = <?= json_encode(array_map(fn($m) => [
             'mid' => $m['mid'],
             'code' => $m['code'],
@@ -299,6 +357,50 @@ if (isset($_GET['success']) && $_GET['success'] === 'inserted') {
             });
             row.innerHTML = `<select name="mid[]" class="pl-input flex-1" required>${opts}</select><input type="number" name="pmqty[]" min="1" class="pl-input w-32" placeholder="Qty" required>`;
             document.getElementById('materialRows').appendChild(row);
+        }
+
+        function buildMaterialSelect(selectedMid) {
+            let opts = '<option value="">Select Material...</option>';
+            materialOptions.forEach(m => {
+                const sel = String(m.mid) === String(selectedMid) ? ' selected' : '';
+                opts += `<option value="${m.mid}"${sel}>${m.code} — ${m.name} (${m.unit})</option>`;
+            });
+            return opts;
+        }
+
+        function addEditMaterialRow(mid = '', pmqty = '') {
+            const row = document.createElement('div');
+            row.className = 'flex gap-3 material-row';
+            row.innerHTML = `<select name="mid[]" class="pl-input flex-1" required>${buildMaterialSelect(mid)}</select><input type="number" name="pmqty[]" min="1" class="pl-input w-32" placeholder="Qty" value="${pmqty}" required>`;
+            document.getElementById('editMaterialRows').appendChild(row);
+        }
+
+        function openEditModal(fid) {
+            const item = furnitureData.find(f => String(f.fid) === String(fid));
+            if (!item) return;
+            document.getElementById('editFid').value = item.fid;
+            document.getElementById('editName').value = item.fname;
+            document.getElementById('editDesc').value = item.fdesc;
+            document.getElementById('editPrice').value = item.fprice;
+            document.getElementById('editImagePreview').src = item.fimage;
+            const rows = document.getElementById('editMaterialRows');
+            rows.innerHTML = '';
+            if (item.bom && item.bom.length) {
+                item.bom.forEach(b => addEditMaterialRow(b.mid, b.pmqty));
+            } else {
+                addEditMaterialRow();
+            }
+            document.getElementById('editModal').classList.remove('hidden');
+            const row = document.getElementById('furniture-row-' + fid);
+            if (row) {
+                document.querySelectorAll('.furniture-row').forEach(r => r.classList.remove('row-highlight'));
+                row.classList.add('row-highlight');
+                row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
         }
 
         <?php if ($toastMsg): ?>

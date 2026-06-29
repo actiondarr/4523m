@@ -5,6 +5,8 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+require_once __DIR__ . '/functions.php';
+
 function isCustomerLoggedIn(): bool
 {
     return isset($_SESSION['user']) && ($_SESSION['user']['role'] ?? '') === 'customer';
@@ -19,7 +21,7 @@ function requireCustomerLogin(string $redirect = 'login.php'): void
 {
     if (!isCustomerLoggedIn()) {
         $_SESSION['redirect_after_login'] = $_SERVER['REQUEST_URI'] ?? '';
-        header('Location: ' . $redirect);
+        header('Location: ' . appUrl($redirect));
         exit;
     }
 }
@@ -28,7 +30,7 @@ function requireStaffLogin(string $redirect = 'login.php?role=staff'): void
 {
     if (!isStaffLoggedIn()) {
         $_SESSION['redirect_after_login'] = $_SERVER['REQUEST_URI'] ?? '';
-        header('Location: ' . $redirect);
+        header('Location: ' . appUrl($redirect));
         exit;
     }
 }

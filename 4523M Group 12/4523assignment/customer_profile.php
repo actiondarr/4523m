@@ -6,6 +6,7 @@ require_once __DIR__ . '/includes/functions.php';
 requireCustomerLogin();
 $cid = (int) $_SESSION['user']['cid'];
 $saved = false;
+$error = '';
 
 $stmt = mysqli_prepare($conn, "SELECT cid, cname, ctel, caddr FROM Customers WHERE cid = ?");
 mysqli_stmt_bind_param($stmt, 'i', $cid);
@@ -18,9 +19,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $caddr = trim($_POST['address'] ?? '');
     $password = trim($_POST['password'] ?? '');
 
+    $validationError = validateProfileInput([
+        'contact' => $ctel,
+        'address' => $caddr,
+        'password' => $password,
+    ]);
+    if ($validationError) {
+        $error = $validationError;
+    } else {
     if ($password !== '') {
+        $hashedPassword = hashPassword($password);
         $upd = mysqli_prepare($conn, "UPDATE Customers SET ctel = ?, caddr = ?, cpassword = ? WHERE cid = ?");
-        mysqli_stmt_bind_param($upd, 'sssi', $ctel, $caddr, $password, $cid);
+        mysqli_stmt_bind_param($upd, 'sssi', $ctel, $caddr, $hashedPassword, $cid);
     } else {
         $upd = mysqli_prepare($conn, "UPDATE Customers SET ctel = ?, caddr = ? WHERE cid = ?");
         mysqli_stmt_bind_param($upd, 'ssi', $ctel, $caddr, $cid);
@@ -31,6 +41,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $customer['caddr'] = $caddr;
     }
     mysqli_stmt_close($upd);
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -70,10 +81,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <h1 class="text-3xl font-bold text-gray-900">Account Settings</h1>
             <p class="text-sm text-gray-500 mt-2 uppercase tracking-widest">Update your personal information below.</p>
         </div>
+        <?php if ($error): ?>
+        <div class="mb-6 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-xl text-sm"><?= h($error) ?></div>
+        <?php endif; ?>
         <div class="bg-white rounded-2xl shadow-sm border overflow-hidden">
             <div class="h-24 bg-gradient-to-r from-yellow-100 to-yellow-50"></div>
             <div class="px-8 pb-10">
-                <form method="POST" action="customer_profile.php" class="space-y-6 pt-4">
+                <form method="POST" action="customer_profile.php" id="profileForm" class="space-y-6 pt-4">
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pb-6 border-b">
                         <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Customer Code</label><p class="font-medium"><?= h(formatCustomerCode($cid)) ?></p></div>
                         <div><label class="block text-[10px] font-bold text-gray-400 uppercase mb-1">Username</label><p class="font-medium"><?= h($customer['cname']) ?></p></div>
@@ -101,5 +115,37 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <span class="text-sm font-medium">Profile updated successfully!</span>
     </div>
     <?php if ($saved): ?><script>setTimeout(() => document.getElementById('saveToast').classList.add('hidden'), 3000);</script><?php endif; ?>
+    <script src="main.js"></script>
+    <script>
+        document.getElementById('profileForm').addEventListener('submit', function (e) {
+            const form = this;
+            form.querySelectorAll('.field-error').forEach(el => el.remove());
+            form.querySelectorAll('.border-red-400').forEach(el => el.classList.remove('border-red-400'));
+
+            let valid = true;
+            const contact = form.querySelector('#contact');
+            if (!PLValidation.validateRequired(contact.value)) {
+                PLValidation.showFieldError(contact, 'Contact number is required.');
+                valid = false;
+            } else if (!PLValidation.isValidHKPhone(contact.value)) {
+                PLValidation.showFieldError(contact, 'Phone must be 8 digits (HK).');
+                valid = false;
+            }
+
+            const address = form.querySelector('#address');
+            if (!PLValidation.validateRequired(address.value)) {
+                PLValidation.showFieldError(address, 'Address is required.');
+                valid = false;
+            }
+
+            const password = form.querySelector('#password');
+            if (password.value !== '' && password.value.length < PLValidation.minPasswordLength) {
+                PLValidation.showFieldError(password, 'Password must be at least ' + PLValidation.minPasswordLength + ' characters.');
+                valid = false;
+            }
+
+            if (!valid) e.preventDefault();
+        });
+    </script>
 </body>
 </html>
